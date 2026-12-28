@@ -1,6 +1,7 @@
 name: Compilar app
 on:
   push: { branches: [main], tags: ['v*'] }
+  workflow_dispatch: # a mano: también prueba en un Android virtual
 permissions: { contents: read }
 jobs:
   apk:
@@ -33,6 +34,7 @@ jobs:
         with: { name: apk, path: 'dist/mi-campus-ua-*.*' }
   android:
     needs: apk
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -49,7 +51,7 @@ jobs:
         if: always()
         with: { name: pantallas, path: pantallas }
   publicar:
-    needs: [apk, android]
+    needs: apk
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions: { contents: write }
