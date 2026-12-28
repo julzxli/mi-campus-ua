@@ -18,7 +18,9 @@ import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
+import android.webkit.JsResult;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -157,6 +159,8 @@ public class MainActivity extends Activity {
                         });
                         return;
                     }
+                    if (o.has("dibujada")) { mostrar(v); return; }
+                    if (o.has("mensaje")) { Toast.makeText(this, o.getString("mensaje"), Toast.LENGTH_SHORT).show(); return; }
                     if (o.has("copiar")) {
                         getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Informe", o.getString("copiar")));
                         Toast.makeText(this, "Informe copiado. Pégalo en un mensaje.", Toast.LENGTH_LONG).show();
@@ -176,14 +180,25 @@ public class MainActivity extends Activity {
         w.setWebChromeClient(new Cromo());
         w.setDownloadListener((url, agente, disp, mime, tam) -> descargar(url, agente, disp, mime));
         raiz.addView(w, ventanas.size(), new FrameLayout.LayoutParams(-1, -1));
+        if (!ventanas.isEmpty()) { // las ventanas del portal esperan ocultas a estar dibujadas; si se cierran antes, no se ven
+            w.setAlpha(0);
+            w.setTranslationY(48 * getResources().getDisplayMetrics().density);
+            w.postDelayed(() -> mostrar(w), 4000);
+        }
         ventanas.push(w);
         return w;
     }
 
+    private void mostrar(WebView w) {
+        if (w.getAlpha() > 0 || !ventanas.contains(w)) return;
+        w.animate().alpha(1).translationY(0).setDuration(280).setInterpolator(new android.view.animation.PathInterpolator(.23f, 1, .32f, 1)).start();
+    }
+
     private void cerrar(WebView w) {
         if (ventanas.size() < 2 || !ventanas.remove(w)) return;
-        raiz.removeView(w);
-        w.destroy();
+        w.animate().cancel();
+        w.animate().alpha(0).translationY(48 * getResources().getDisplayMetrics().density).setDuration(w.getAlpha() > 0 ? 180 : 0)
+                .withEndAction(() -> { raiz.removeView(w); w.destroy(); }).start();
     }
 
     private void descargar(String url, String agente, String disp, String mime) {
@@ -208,7 +223,29 @@ public class MainActivity extends Activity {
         return "https".equals(u.getScheme()) && (h.equals(DOMINIO) || h.endsWith("." + DOMINIO));
     }
 
+    /** Los avisos del portal, sin la dirección técnica encima. */
+    private boolean aviso(WebView w, String url, String texto, JsResult r, boolean pregunta) {
+        if (!esCampus(Uri.parse(String.valueOf(url))) || isFinishing()) return false;
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setMessage(texto).setPositiveButton(pregunta ? "Aceptar" : "Entendido", (d, i) -> r.confirm()).setOnCancelListener(d -> r.cancel());
+        if (pregunta) b.setNegativeButton("Cancelar", (d, i) -> r.cancel());
+        b.show();
+        return true;
+    }
+
     private class Cliente extends WebViewClient {
+        /** Las fuentes de la interfaz salen de la app, no de internet. */
+        @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            String p = String.valueOf(r.getUrl().getPath());
+            if (!esCampus(r.getUrl()) || !p.matches("/uniatlantico/uax-fuentes/[a-z]+\\.woff2")) return null;
+            try {
+                return new WebResourceResponse("font/woff2", null, 200, "OK", Collections.singletonMap("Cache-Control", "max-age=31536000"),
+                        getAssets().open("fuentes/" + p.substring(p.lastIndexOf('/') + 1)));
+            } catch (java.io.IOException e) { return null; }
+        }
+
+        @Override public void onPageFinished(WebView v, String url) { v.postDelayed(() -> mostrar(v), 900); }
+
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
             if (esDeLaU(u) || !r.isForMainFrame()) return false;
@@ -248,6 +285,8 @@ public class MainActivity extends Activity {
             return true;
         }
         @Override public void onProgressChanged(WebView w, int por) { if (w == ventanas.peek()) mostrarAvance(por); }
+        @Override public boolean onJsAlert(WebView w, String url, String m, JsResult r) { return aviso(w, url, m, r, false); }
+        @Override public boolean onJsConfirm(WebView w, String url, String m, JsResult r) { return aviso(w, url, m, r, true); }
         @Override public void onCloseWindow(WebView w) { cerrar(w); }
         @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (esperaArchivo != null) esperaArchivo.onReceiveValue(null);

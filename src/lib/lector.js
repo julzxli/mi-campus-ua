@@ -215,9 +215,29 @@
     return { caja, items };
   }
 
+  // En Academusoft real el menú es un árbol dentro de un marco; los grupos cargan sus hijos al abrirlos.
+  const ARBOL = 'iframe#seccionArbol';
+  function leerArbol() {
+    const caja = document.querySelector(ARBOL), items = [];
+    if (!caja) return null;
+    const ir = (nodo, grupo) => {
+      let abre = null, ultimo = null;
+      for (const n of nodo.childNodes) {
+        const t = limpio(n.textContent);
+        if (n.nodeType === 3) { if (t && abre) { ultimo = { texto: t, el: abre, esGrupo: true, ...(grupo && { grupo }) }; items.push(ultimo); abre = null; } continue; }
+        if (n.tagName === 'A') { if (/verifyContent/.test(n.getAttribute('href') || '')) abre = n; else if (t) items.push({ texto: t, el: n, ...(grupo && { grupo }) }); }
+        else if (n.tagName === 'DIV' && ultimo) ir(n, grupo || ultimo.texto);
+      }
+    };
+    try { const r = caja.contentDocument?.getElementById('dFunctionalities'); if (r) ir(r, ''); } catch { /* aún no carga */ }
+    return { caja, items };
+  }
+
   // Accesos del Campus IT. El portal los pone como imágenes, a veces con el nombre dibujado y sin texto:
   // entonces el nombre sale del enlace o del nombre del archivo.
   const APPS = [[/academicoestudiante|academico_?est/, 'Académico Estudiante'], [/inscripciongrado|segurogrado|grados/, 'Inscripción a grados'], [/evaluacion|encuesta/, 'Evaluación docente'], [/inscripcionlinea|ind_ins_pub/, 'Inscripción en línea'], [/correo|mail/, 'Correo'], [/biblioteca/, 'Biblioteca'], [/moodle|sicvi|aula/, 'Aula virtual']];
+  // Números de aplicación del portal, con el nombre que trae dibujado cada imagen.
+  const POR_NUMERO = { 2: 'Académico Estudiante', 44500: 'Pedido IG', 45000: 'Inscripción a grados' };
   const PROPIOS = /^(editar|ver mas|salir|ayuda|cerrar|cerrar sesion|personalizar|cambiar (contrasena|clave)|inicio|volver)/;
   const ACCION = 'a,button,[onclick],[role=button],input[type=image]';
   function leerApps() {
@@ -230,7 +250,7 @@
       if (!texto) { const td = el.closest('td'), f = td?.parentElement?.nextElementSibling?.cells?.[td.cellIndex], t = txt(td) || (f && !f.querySelector(ACCION) ? txt(f) : ''); if (t.length < 60) texto = t; }
       if (PROPIOS.test(plano(texto))) continue;
       const dibujada = !texto || texto.length > 60;
-      if (dibujada) { const cod = plano([el.getAttribute('href'), el.getAttribute('onclick'), el.id, im.getAttribute('src')].join(' ')); texto = (APPS.find(([re]) => re.test(cod)) ?? [0, deArchivo(im.getAttribute('src')) || 'Otro servicio'])[1]; }
+      if (dibujada) { const cod = plano([el.getAttribute('href'), el.getAttribute('onclick'), el.id, im.getAttribute('src')].join(' ')); texto = POR_NUMERO[(el.getAttribute('onclick') || '').match(/abrirPopAplicacion\('(\d+)'/)?.[1]] || (APPS.find(([re]) => re.test(cod)) ?? [0, deArchivo(im.getAttribute('src')) || 'Otro servicio'])[1]; }
       apps.push({ texto, el });
     }
     return apps;
@@ -263,25 +283,50 @@
     return `Mi Campus UA ${globalThis.__uaxVersion || ''} ${innerWidth}x${innerHeight}` + out;
   };
 
+  // Relleno del portal que no le sirve al estudiante: marcas, derechos, requisitos del navegador, títulos repetidos y sus propios datos en cada página.
+  const RELLENO = /^(hermesoft|academusoft|campus (it|ti)\b|universidad (del atlantico|de pamplona)|copyright|©|\(c\)|todos los derechos|derechos reservados|vigilad[ao] |optimizad[ao] para|resolucion (minima|recomendada)|se recomienda (usar|utilizar) (internet|mozilla|firefox|google|chrome|el navegador)|powered by|desarrollado por|version \d|\?\?\?|alerta$)/;
+  const VACIAS = /^(consult\w*|ver|de|del|la|el|los|las|en|y|a|mi|mis|estudiantes?|actual(es)?|academic[oa]s?|linea)$/;
+  const claves = (t) => plano(t).split(/[^a-z0-9ñ]+/).filter((x) => x && !VACIAS.test(x));
+  const soloTexto = (ps) => ps.length > 0 && ps.every((p) => p.c === 'texto');
+  UAX.podar = (bloques, barra, nombre) => {
+    const esRelleno = (b) => { const t = b.t === 'titulo' || b.t === 'subtitulo' ? b.texto : b.t === 'linea' && soloTexto(b.ps) ? aTexto(b.ps) : ''; return t && t.length < 160 && RELLENO.test(plano(t)); };
+    let bs = bloques.filter((b) => !esRelleno(b));
+    const enBarra = claves(barra), prim = bs[0]?.t === 'titulo' ? claves(bs[0].texto) : [];
+    if (bs[0]?.t === 'titulo' && (plano(bs[0].texto) === plano(barra) || (prim.length && prim.every((x) => enBarra.includes(x))))) bs = bs.slice(1);
+    // Nombre e identificación propios: ya sabes quién eres. Se conservan donde son el contenido.
+    const yo = plano(nombre).split(' ').filter(Boolean);
+    if (yo.length < 2 || /hoja de vida|datos|perfil|certific|usuario/.test(plano(barra + ' ' + document.title))) return bs;
+    const soyYo = (ps) => { const v = plano(aTexto(ps)).split(' ').filter(Boolean); return soloTexto(ps) && v.length > 1 && v.every((x) => yo.includes(x)); };
+    const DE_ID = /^(nombres?|nombres? y apellidos?|nombre completo|estudiante|identificacion|(numero|tipo) de (documento|identificacion)|documento|cedula)$/;
+    const sin = bs.map((b) => {
+      const pares = b.t === 'pares' ? b.pares : b.t === 'datos' && b.filas.length === 1 && !b.filas[0].tr ? b.cab.map((c, i) => ({ rot: c.texto, ps: b.filas[0].celdas[i] })) : null;
+      if (!pares?.some((p) => DE_ID.test(plano(p.rot)) && soyYo(p.ps))) return b;
+      const quedan = pares.filter((p) => !(DE_ID.test(plano(p.rot)) && (soloTexto(p.ps) || !p.ps.length)) && (p.rot || p.ps.length));
+      return quedan.length ? { t: 'pares', pares: quedan } : null;
+    }).filter(Boolean);
+    return sin.some((b) => b.t !== 'titulo' && b.t !== 'subtitulo') ? sin : bs;
+  };
+
   UAX.leerPagina = () => {
     const ruta = location.pathname, cuerpo = document.body;
     if (!cuerpo || cuerpo.tagName === 'FRAMESET') return { tipo: 'marcos' };
     const login = document.querySelector('form.val-login, form[action*="val_user"]');
     if (login?.querySelector('input[type=password]')) return { tipo: 'login', form: login, error: txt(document.querySelector('#error-in')) };
     const texto = plano(leerTexto(cuerpo));
+    // Al entrar, el portal avisa en otra ventana que cerró la sesión ANTERIOR. La nueva sigue bien.
+    if (/sesi.n ha sido finalizad[oa] en otro equipo/.test(texto)) return { tipo: 'otroEquipo', cerrar: [...document.querySelectorAll(ACCION)].find((e) => visto(e) && !e.closest('uax-app') && /^cerrar/.test(plano(rotulo(e)))) };
     if (/valida\.jsp$/.test(ruta) || /su sesion ha finalizado/.test(texto)) return { tipo: 'vencida' };
-    const menu = leerMenu(), omitir = new Set();
-    const nombre = (leerTexto(cuerpo).replace(/[\n\t\u00a0]/g, ' ').match(/Bienvenido(?:\(a\))?\s*,?\s*([\p{L} .]{3,60}?)(?=,|\s{2}|_|$| Inicio| Últim)/u) || [])[1] || '';
+    const arbol = leerArbol(), menu = arbol ?? leerMenu(), omitir = new Set();
+    const nombre = (leerTexto(cuerpo).replace(/[\n\t\u00a0]/g, ' ').match(/Bienvenido(?:\(a\))?\s*,?\s*([\p{L} .]{3,60}?)(?=,|\s{2}|_|$| Inicio| Últim)/u) || [])[1]?.replace(/ es$/, '') || '';
     if (menu) omitir.add(menu.caja);
-    const marcos = [...document.querySelectorAll('iframe')].filter((f) => visto(f) && f.offsetWidth > 250 && f.offsetHeight > 80);
+    const marcos = [...document.querySelectorAll('iframe')].filter((f) => !f.matches(ARBOL) && visto(f) && f.offsetWidth > 250 && f.offsetHeight > 80);
     marcos.sort((a, b) => b.offsetWidth * b.offsetHeight - a.offsetWidth * a.offsetHeight);
     const campus = !menu && /bienvenido.{0,90}campus (ti|it)\b/.test(texto), apps = !menu && /bienvenido/.test(texto) ? leerApps() : [];
-    const ingreso = (texto.match(/ultimo ingreso\s*:?\s*(\d{1,2}-\d{1,2}-\d{4} \d{1,2}:\d{2})/) || [])[1] || '';
     const dialogo = [...document.querySelectorAll('.ui-dialog,.modal.in,.modal.show,.x-window,[role=dialog]')].filter(visto).pop();
     if (dialogo) omitir.add(dialogo);
-    const bloques = []; recorrer(cuerpo, bloques, omitir);
+    const bloques = []; if (arbol) bloques.push({ t: 'carga' }); else recorrer(cuerpo, bloques, omitir);
     const aviso = []; if (dialogo) recorrer(dialogo, aviso);
-    return { tipo: menu ? 'academico' : campus || apps.length ? 'campus' : 'pagina', titulo: limpio(document.title), nombre: limpio(nombre), menu, apps, ingreso, acciones: campus ? leerAcciones() : [], marco: marcos[0], bloques, aviso, salir: buscarSalir() };
+    return { tipo: menu ? 'academico' : campus || apps.length ? 'campus' : 'pagina', titulo: limpio(document.title), nombre: limpio(nombre), menu, apps, acciones: campus ? leerAcciones() : [], marco: marcos[0], bloques, aviso, salir: buscarSalir() };
   };
   function buscarSalir() {
     return [...document.querySelectorAll('a,[onclick],input[type=image]')].find((e) => visto(e) && !e.closest('uax-app') && /^(salir|cerrar sesion|salir de la aplicacion)$/.test(plano(rotulo(e))));

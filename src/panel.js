@@ -1,7 +1,7 @@
 (() => {
   const { h } = UAX, enPanel = location.search === '?popup', p = document.querySelector('#p');
   if (enPanel) document.body.className = 'chico';
-  document.head.append(h('style', {}, UAX.CSS));
+  document.head.append(h('style', {}, UAX.CSS)); UAX.ponerFuentes();
   const pintar = async () => {
     const a = await UAX.leer(), y = p.firstChild?.scrollTop ?? 0;
     const app = h('div', { class: 'app' }, h('div', { class: 'cab' }, UAX.avatar(a), h('div', { class: 't' }, h('b', {}, 'Mi Campus UA'))),

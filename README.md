@@ -15,7 +15,7 @@ La app entra por la web oficial y navega en `uniatlantico.edu.co` y sus subdomin
 
 ### Publicar una actualización
 1. Sube el número de `version` en `src/manifest.json` y escribe los cambios en `NOVEDADES.md`.
-2. Guarda los cambios y crea la etiqueta: `git tag v1.2.1` y `git push origin main v1.2.1`.
+2. Guarda los cambios y crea la etiqueta: `git tag v1.3.1` y `git push origin main v1.3.1`.
 3. GitHub compila, firma y publica el APK.
 
 La clave de firma no está en el repositorio. Si se pierde, los celulares no aceptarán más actualizaciones.
@@ -31,7 +31,7 @@ Chrome para Android no admite extensiones. En el celular usa Firefox.
 Solo Mozilla puede firmar, y lo hace desde tu cuenta.
 1. Entra a https://addons.mozilla.org/developers/ y crea o abre tu cuenta.
 2. Elige **Submit a New Add-on** y luego **On this site** (publicarla en la tienda).
-3. Sube `dist/mi-campus-ua-firefox-1.2.0.zip` y marca **Firefox** y **Firefox for Android**.
+3. Sube `dist/mi-campus-ua-firefox-1.3.0.zip` y marca **Firefox** y **Firefox for Android**.
 4. Si preguntan por código minificado o generado, responde **No**.
 5. Usa los textos de abajo y envía. Mozilla puede revisarla antes o después de publicarla.
 6. En el celular, abre la página de la extensión en Firefox y pulsa **Agregar**.
@@ -49,6 +49,6 @@ Solo Mozilla puede firmar, y lo hace desde tu cuenta.
 - Si la universidad ya cerró la sesión, hay que entrar de nuevo.
 
 ## Para desarrollar
-- `src/lib/lector.js` convierte las páginas en datos; `src/app.js` dibuja; `src/lib/temas.js` tiene los temas.
+- `src/lib/lector.js` convierte las páginas en datos; `src/app.js` dibuja; `src/lib/temas.js` tiene los temas y las fuentes (`src/fuentes`, licencia OFL).
 - `python empaquetar.py` crea los paquetes. Sube el número de `version` en `src/manifest.json` antes de cada envío.
 - `pruebas/probar.mjs` prueba con páginas simuladas (datos inventados).

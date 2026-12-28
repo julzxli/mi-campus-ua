@@ -2,7 +2,7 @@ dist/
 android/.gradle/
 android/build/
 android/app/build/
-android/app/src/main/assets/campus.js
+android/app/src/main/assets/
 *.jks
 *.p12
 *.keystore

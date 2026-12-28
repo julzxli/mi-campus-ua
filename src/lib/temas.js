@@ -19,9 +19,18 @@
     lavanda: { nombre: 'Lavanda', fondo: '#f7f4fd', carta: '#ffffff', texto: '#2c2147', suave: '#685c88', linea: '#ded4f2', marca: '#5f3fae', sobre: '#ffffff', acento: '#8f6adf', tinte: '#ebe3fb', cab: '#6b4bbd', cab2: '#523499', radio: 20, fuente: redonda,
       dibujo: svg(260, 120, [150, 188, 226].map((x, i) => `<path d='M${x} 120V${50 - i * 9}' stroke='#c7e0b8' stroke-width='3'/>` + [0, 1, 2, 3, 4].map((n) => `<ellipse cx='${x - 6}' cy='${34 - i * 9 + n * 11}' rx='6' ry='4.5' fill='#d9c8ff'/><ellipse cx='${x + 6}' cy='${39 - i * 9 + n * 11}' rx='6' ry='4.5' fill='#bfa4fa'/>`).join('')).join('')) }
   };
+  // Fuentes que viajan dentro de la app (licencia libre OFL). El navegador solo lee la que se usa.
+  UAX.FUENTES = { tema: ['Del tema'], sistema: ['Del sistema', 'system-ui, sans-serif'], nunito: ['Redonda'], baloo: ['Divertida'], grotesk: ['Moderna'], lora: ['Clásica', '"uax-lora", serif'], hiper: ['Fácil de leer'], caveat: ['A mano'] };
+  UAX.familia = (a) => { const f = UAX.FUENTES[a.fuente]; return !f || a.fuente === 'tema' ? (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).fuente : f[1] ?? `"uax-${a.fuente}", system-ui, sans-serif`; };
+  UAX.ponerFuentes = () => {
+    if (document.querySelector('style[data-uax-fuentes]')) return;
+    const base = UAX.enApp ? '/uniatlantico/uax-fuentes/' : UAX.api.runtime.getURL('fuentes/');
+    document.head.append(UAX.h('style', { 'data-uax-fuentes': '' }, Object.keys(UAX.FUENTES).slice(2).map((n) => `@font-face{font-family:"uax-${n}";src:url("${base}${n}.woff2") format("woff2");font-weight:200 800;font-display:swap;${n === 'caveat' ? 'size-adjust:125%' : ''}}`).join('')));
+  };
   UAX.vestir = (el, a) => {
     const t = UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua;
-    for (const k of ['fondo', 'carta', 'texto', 'suave', 'linea', 'marca', 'sobre', 'acento', 'tinte', 'cab', 'cab2', 'dibujo', 'fuente']) el.style.setProperty('--' + k, t[k]);
+    for (const k of ['fondo', 'carta', 'texto', 'suave', 'linea', 'marca', 'sobre', 'acento', 'tinte', 'cab', 'cab2', 'dibujo']) el.style.setProperty('--' + k, t[k]);
+    el.style.setProperty('--fuente', UAX.familia(a));
     el.style.setProperty('--radio', t.radio + 'px');
     el.style.setProperty('--letra', 16 * (a.letra || 1) * (globalThis.__uaxEscala || 1) + 'px');
     const [ok, okf, av, avf, mal] = t.oscuro ? ['#8fe0ab', '#1d3a2b', '#f5cf82', '#40351c', '#ffa79e'] : ['#17653a', '#dff3e5', '#7a4a00', '#fdeccb', '#a92a1f'];

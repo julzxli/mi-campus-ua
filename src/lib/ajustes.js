@@ -44,8 +44,12 @@
         const i = h('i'); i.style.background = `linear-gradient(${t.cab},${t.cab2})`; i.append(UAX.miniatura(id));
         return h('button', { class: 'tema', type: 'button', 'aria-pressed': String(a.tema === id), onclick: () => guardar({ tema: id }) }, i, t.nombre);
       }))),
+      h('section', { class: 'sec' }, h('h2', {}, 'Letra'), h('div', { class: 'temas letras' }, Object.entries(UAX.FUENTES).map(([id, [n]]) => {
+        const m = h('span', { class: 'ag', 'aria-hidden': 'true' }, 'Aa'), b = h('button', { class: 'tema', type: 'button', 'aria-label': 'Letra ' + n, 'aria-pressed': String(a.fuente === id), onclick: () => guardar({ fuente: id }) }, m, n);
+        b.style.fontFamily = UAX.familia({ ...a, fuente: id }); return b;
+      })), seg('letra', [[1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muy grande']])),
       h('section', { class: 'sec' }, h('h2', {}, 'Tu foto'), foto),
-      h('section', { class: 'sec' }, h('h2', {}, 'Vista'), seg('modo', [['auto', 'Automática'], ['telefono', 'Teléfono'], ['escritorio', 'Escritorio']]), seg('letra', [[1, 'Letra normal'], [1.15, 'Grande'], [1.3, 'Muy grande']])),
+      h('section', { class: 'sec' }, h('h2', {}, 'Vista'), seg('modo', [['auto', 'Automática'], ['telefono', 'Teléfono'], ['escritorio', 'Escritorio']])),
       h('section', { class: 'sec' }, h('h2', {}, 'Sesión'), h('div', { class: 'carta sec' },
         sw('viva', 'Mantener activo el Campus IT', 'Evita el cierre por inactividad mientras el portal está abierto, hasta 3 horas sin usarlo.'),
         sw('recordar', 'Recordar al cerrar el navegador', 'Conserva tu sesión hasta 12 horas si la universidad no la cierra antes. No lo actives en equipos compartidos.'))),

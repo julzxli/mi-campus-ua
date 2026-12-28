@@ -1,3 +1,8 @@
-- Encabezados nuevos para los seis temas: escenas animadas que se mueven al inclinar el celular y reaccionan cuando las tocas.
-- El inicio del Campus muestra tus servicios con texto, sin las imágenes del portal ni botones "Abrir".
-- Botón "Copiar informe" en Apariencia, por si otra página se ve mal.
+- Nueva personalización: elige entre 8 tipos de letra en Apariencia.
+- El aviso de "sesión finalizada" al entrar ya se cierra solo.
+- Menos texto de relleno del portal: marcas, títulos repetidos y tus datos en cada página.
+- Animaciones nuevas al cambiar de sección, de día y al abrir o bajar los paneles.
+- Academusoft ya se abre con el diseño de la app: menú, horario, notas y demás secciones.
+- Los servicios del Campus muestran su nombre real.
+- El encabezado ya no tapa el campo "Usuario" al iniciar sesión.
+- Animaciones de los temas más fluidas.

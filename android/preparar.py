@@ -6,6 +6,7 @@ base = t('lib/base.js').replace('UAX.api = globalThis.browser ?? globalThis.chro
 assert 'UAX_API' in base and 'enApp' in base and '#mi-campus' in base
 js = f"""(() => {{
 if (location.hostname !== 'campusit.uniatlantico.edu.co' && !globalThis.__uaxPrueba) return;
+const Event = globalThis.Event; // Academusoft lo reemplaza con una librería de 2008
 if (/\\/vortal\\/login\\.jsp$/.test(location.pathname)) {{ {t('entrada.js')} }}
 {t('puente.js')}
 const iniciar = () => {{
@@ -17,6 +18,7 @@ const velo = document.createElement('style'); velo.textContent = {json.dumps(t('
 {t('lib/estilos.js')}
 {t('lib/ajustes.js')}
 {t('lib/lector.js')}
+for (const k of ['alert', 'confirm']) {{ const f = window[k]; window[k] = (m) => f.call(window, UAX.reparar(String(m ?? ''))); }} // repone tildes perdidas
 UAX.nativo = (o) => globalThis.UAXNativo?.postMessage(JSON.stringify(o));
 if (window === top && globalThis.UAXNativo) {{
   const contar = async () => {{ const a = await UAX.leer(); UAXNativo.postMessage(JSON.stringify({{ recordar: a.recordar, color: (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).cab, fondo: (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).fondo }})); }};
@@ -29,3 +31,5 @@ else new MutationObserver((_, o) => {{ if (document.documentElement) {{ o.discon
 }})();
 """
 d = R / 'android/app/src/main/assets/campus.js'; d.parent.mkdir(parents=True, exist_ok=True); d.write_text(js, 'utf-8', newline='\n'); print('campus.js', len(js))
+import shutil
+f = d.parent / 'fuentes'; shutil.rmtree(f, ignore_errors=True); shutil.copytree(S / 'fuentes', f)

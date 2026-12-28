@@ -2,6 +2,7 @@
 (async () => {
   const { h, icono, plano } = UAX, raizHtml = document.documentElement;
   if (!raizHtml || raizHtml.tagName !== 'HTML') return;
+  if (window.name === 'seccionArbol') { raizHtml.dataset.uax = 'off'; return; } // el menú lo dibuja la página que lo contiene
   const esTope = window === top;
   // El ancho de celular lo decide la página superior, aunque sea un marco.
   let a = await UAX.leer();
@@ -20,17 +21,24 @@
   const principal = (() => { try { for (let w = window; w !== w.parent; w = w.parent) if (w.parent.document.body?.tagName !== 'FRAMESET') return false; return true; } catch { return false; } })();
   if (!principal && (innerHeight < 60 || innerWidth < 200)) { raizHtml.dataset.uax = 'off'; return; }
 
+  UAX.ponerFuentes();
   const host = document.createElement('uax-app'), sombra = host.attachShadow({ mode: 'open' }), lienzo = h('div');
   sombra.append(h('style', {}, UAX.CSS), lienzo);
   // El portal bloquea Retroceso, Shift y F-teclas: que no alcance nuestros campos.
   for (const ev of ['keydown', 'keyup', 'keypress', 'mouseup', 'contextmenu']) host.addEventListener(ev, (e) => e.stopPropagation());
 
-  let modelo, vista = 'inicio', hoja = null, ancha = false, firma = '', dia = null, actual = '';
-  const recuerdo = 'uax-nombre';
+  let modelo, vista = 'inicio', hoja = null, ancha = false, firma = '', dia = null, actual = '', abierto = '';
+  const recuerdo = 'uax-nombre', pos = new Map(), calma = matchMedia('(prefers-reduced-motion:reduce)'), CURVA = 'cubic-bezier(.23,1,.32,1)';
+  let sentido = 1, giro = 0; // hacia dónde se desliza la pantalla y el día del horario
+  // Línea de avance bajo la cabecera mientras la universidad responde.
+  let cargando = false, relojCarga;
+  const ponerCarga = (v) => { cargando = v; clearTimeout(relojCarga); if (v) relojCarga = setTimeout(() => ponerCarga(false), 9000); sombra.querySelector('.arriba')?.classList.toggle('carga', v); };
+  const esqueleto = () => h('div', { class: 'esq', role: 'status', 'aria-label': 'Cargando' }, h('i'), h('i'), h('i'));
 
   // ---------- Controles: cada uno acciona el original ----------
   const avisar = (el, ...evs) => evs.forEach((e) => el.dispatchEvent(new Event(e, { bubbles: true })));
-  const pulsar = (el) => { el.dispatchEvent(new CustomEvent('uax-pulsar', { bubbles: true })); setTimeout(revisar, 120); };
+  // En la app corremos en la página misma y el clic es directo: el marco del menú puede no tener el puente.
+  const pulsar = (el) => { if (UAX.enApp) el.click(); else el.dispatchEvent(new CustomEvent('uax-pulsar', { bubbles: true })); setTimeout(revisar, 120); };
   function control(p, rot) {
     const el = p.el;
     if (p.c === 'texto') return h('span', { class: 'tx' + (p.bien ? ' bien' : '') }, p.texto);
@@ -94,8 +102,8 @@
       const s = h('div', { class: 'semana' }, cols.map((c, i) => h('div', { class: 'dia' }, h('h3', {}, c[2]), clases[i].map((k) => h('div', { class: 'bl' }, hr(k), h('b', {}, k.mat), det(k), k.extra.map((p) => control(p)))))));
       s.style.setProperty('--n', cols.length); return h('div', { class: 'carta' }, s);
     }
-    return h('div', { class: 'carta sec' }, h('div', { class: 'dias', role: 'group', 'aria-label': 'Día' }, cols.map((c, i) => h('button', { type: 'button', 'aria-pressed': String(i === dia), 'data-n': String(clases[i].length), 'data-hoy': c[0] === hoy ? '' : null, 'aria-label': c[2] + (c[0] === hoy ? ', hoy' : ''), onclick: () => { dia = i; pintar(); } }, c[2].slice(0, 3)))),
-      clases[dia].length ? h('div', { class: 'agenda' }, clases[dia].flatMap((k, i, l) => [h('div', { class: 'clase' }, hr(k) || h('span'), h('div', { class: 'cl' }, h('b', {}, k.mat), det(k), k.extra.map((p) => control(p)))), libre(k, l[i + 1])])) : h('p', { class: 'nota-l' }, 'No tienes clases este día.'));
+    return h('div', { class: 'carta sec' }, h('div', { class: 'dias', role: 'group', 'aria-label': 'Día' }, cols.map((c, i) => h('button', { type: 'button', 'aria-pressed': String(i === dia), 'data-n': String(clases[i].length), 'data-hoy': c[0] === hoy ? '' : null, 'aria-label': c[2] + (c[0] === hoy ? ', hoy' : ''), onclick: () => { giro = Math.sign(i - dia); dia = i; pintar(); giro = 0; } }, c[2].slice(0, 3)))),
+      clases[dia].length ? h('div', { class: 'agenda' + (giro ? ' gira-dia' : ''), style: `--s:${giro}` }, clases[dia].flatMap((k, i, l) => [h('div', { class: 'clase' }, hr(k) || h('span'), h('div', { class: 'cl' }, h('b', {}, k.mat), det(k), k.extra.map((p) => control(p)))), libre(k, l[i + 1])])) : h('p', { class: 'nota-l' }, 'No tienes clases este día.'));
   }
   function datos(b) {
     if (b.cab.filter((c) => DIAS.includes(plano(c.texto))).length >= 5) return horario(b);
@@ -132,6 +140,7 @@
     }));
   }
   function bloque(b) {
+    if (b.t === 'carga') return esqueleto();
     if (b.t === 'titulo') return h('h2', {}, b.texto);
     if (b.t === 'subtitulo') return h('h3', {}, b.texto);
     if (b.t === 'datos') return datos(b);
@@ -141,13 +150,18 @@
   // El título de la página ya está en la barra: no se repite.
   const marcoTitulo = () => { try { return window.frameElement?.dataset.uaxTitulo; } catch { return ''; } };
   const barra = () => (modelo.menu ? actual : esTope ? modelo.titulo : marcoTitulo()) || '';
-  const bloques = (bs) => bs.filter((b, i) => !(i === 0 && b.t === 'titulo' && plano(b.texto) === plano(barra()))).map(bloque);
+  const bloques = (bs) => UAX.podar(bs, barra(), modelo.nombre || sessionStorage.getItem(recuerdo)).map(bloque);
 
   // ---------- Navegación ----------
   const ICO = [[/horario/, 'horario'], [/consultar matricula/, 'lista'], [/deuda/, 'alerta'], [/calific|nota/, 'notas'], [/liquid|deuda|pago/, 'pagos'], [/hoja de vida|datos pers/, 'persona'], [/pensum|materia/, 'libro'], [/inclusion|matricula/, 'mas'], [/cancelar/, 'quitar'], [/grado/, 'grado'], [/correo/, 'correo'], [/practica/, 'maletin'], [/demanda/, 'lista'], [/academico/, 'libro']];
   const ico = (t) => (/cancelar/.test(plano(t)) ? 'quitar' : /horario/.test(plano(t)) ? 'horario' : (ICO.find(([re]) => re.test(plano(t))) ?? [0, 'lista'])[1]);
   const GRUPOS = [['Mi semestre', /^(horario$|calificaciones|consultar matricula|consultar pensum)/], ['Matrícula y materias', /matricula en|oferta|horarios por|inclusion|cancelar|vacacional|demanda/], ['Pagos', /liquidacion|deudas/], ['Grado y documentos', /grado|certificad|practica/]];
-  const abrir = (i) => { actual = i.texto; hoja = null; const tieneHijos = modelo.menu.items.some((x) => x.grupo === i.texto); if (!tieneHijos && !/^(calificaciones|vacacional|certificados|hoja de vida)$/.test(plano(i.texto))) vista = 'pagina'; else { hoja = 'menu'; } pulsar(i.el); pintar(); };
+  const abrir = (i) => {
+    if (i.esGrupo) { if (!i.grupo) { abierto = i.texto; hoja = 'grupo'; } if (i.grupo || !modelo.menu.items.some((x) => x.grupo === i.texto)) pulsar(i.el); pintar(); return; }
+    sentido = 1; const orden = [/^horario$/, /^(calificaciones|consultar notas)/, /^liquidacion/], lugar = (t) => orden.findIndex((re) => re.test(plano(t)));
+    if (vista === 'pagina' && lugar(i.texto) >= 0 && lugar(i.texto) < lugar(actual)) sentido = -1;
+    setTimeout(() => { try { if (modelo.marco && modelo.marco.contentDocument?.readyState !== 'complete') ponerCarga(true); } catch { /* otro sitio */ } }, 160);
+    actual = i.texto; hoja = null; const tieneHijos = modelo.menu.items.some((x) => x.grupo === i.texto); if (!tieneHijos && !/^(calificaciones|vacacional|certificados|hoja de vida)$/.test(plano(i.texto))) vista = 'pagina'; else { hoja = 'menu'; } pulsar(i.el); pintar(); };
   const nombre = () => a.apodo || (modelo.nombre || sessionStorage.getItem(recuerdo) || '').toLowerCase().split(' ').slice(0, 1).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join('');
   const abrirHoja = (n) => () => { hoja = n; pintar(); };
   const foto = () => UAX.avatar({ ...a, nombre: nombre() }, '', { type: 'button', 'aria-label': 'Apariencia y foto', onclick: abrirHoja('ajustes') });
@@ -162,14 +176,14 @@
     const inicio = () => {
       const gs = GRUPOS.map(([t, re]) => [t, it.filter((i) => !i.grupo && !usados.has(i) && re.test(plano(i.texto)) && usados.add(i))]);
       gs.push(['Más opciones', it.filter((i) => !i.grupo && !usados.has(i))]);
-      return [saludo('¿Qué necesitas hoy?'), h('div', { class: 'cuerpo' }, gs.filter((g) => g[1].length).map(([t, l]) => h('section', { class: 'sec' }, h('h2', {}, t), t === 'Mi semestre' ? h('div', { class: 'modulos' }, l.map((i) => h('button', { class: 'mod', type: 'button', onclick: () => abrir(i) }, icono(ico(i.texto)), i.texto))) : h('div', { class: 'lista' }, l.map((i) => h('button', { class: 'ren', type: 'button', onclick: () => abrir(i) }, icono(ico(i.texto)), h('span', {}, i.texto), flecha()))))))];
+      return [saludo('¿Qué necesitas hoy?'), h('div', { class: 'cuerpo' }, !it.length && esqueleto(), gs.filter((g) => g[1].length).map(([t, l]) => h('section', { class: 'sec' }, h('h2', {}, t), t === 'Mi semestre' ? h('div', { class: 'modulos' }, l.map((i) => h('button', { class: 'mod', type: 'button', onclick: () => abrir(i) }, icono(ico(i.texto)), i.texto))) : h('div', { class: 'lista' }, l.map((i) => h('button', { class: 'ren', type: 'button', onclick: () => abrir(i) }, icono(ico(i.texto)), h('span', {}, i.texto), flecha()))))))];
     };
     const nav = h('nav', { class: 'nav', 'aria-label': 'Principal' }, [['Inicio', 'inicio', null], ['Horario', 'horario', busca(/^horario$/)], ['Notas', 'notas', busca(/^calificaciones/)], ['Pagos', 'pagos', busca(/^liquidacion/)], ['Menú', 'menu', 'menu']].map(([t, i, x]) => x === undefined ? null :
-      h('button', { type: 'button', 'aria-current': (x === null ? vista === 'inicio' : vista === 'pagina' && x.texto === actual) ? 'page' : null, onclick: () => { if (x === null) { vista = 'inicio'; pintar(); } else if (x === 'menu') abrirHoja('menu')(); else abrir(x); } }, icono(i), t)));
-    const cab = cabecera(vista === 'pagina' ? actual : 'Mi Campus UA', vista === 'pagina' ? () => { vista = 'inicio'; pintar(); } : null);
+      h('button', { type: 'button', 'aria-current': (x === null ? vista === 'inicio' : vista === 'pagina' && x.texto === actual) ? 'page' : null, onclick: () => { if (x === null) { sentido = -1; vista = 'inicio'; pintar(); } else if (x === 'menu') abrirHoja('menu')(); else abrir(x); } }, h('i', { class: 'pil' }), icono(i), t)));
+    const cab = cabecera(vista === 'pagina' ? actual : 'Mi Campus UA', vista === 'pagina' ? () => { sentido = -1; vista = 'inicio'; pintar(); } : null);
     const conMarco = vista === 'pagina' && modelo.marco;
     const medio = h('div', { class: 'fijo medio', style: 'overflow:auto;background:var(--fondo);left:0;right:0' }, vista === 'inicio' ? inicio() : h('div', { class: 'cuerpo' }, bloques(modelo.bloques)));
-    const partes = [h('div', { class: 'fijo arriba' }, cab), !conMarco && medio, ancha ? h('div', { class: 'fijo lado' }, listaMenu()) : h('div', { class: 'fijo abajo' }, nav)];
+    const partes = [h('div', { class: 'fijo arriba' + (cargando ? ' carga' : '') }, cab, h('i', { class: 'avance' })), !conMarco && medio, ancha ? h('div', { class: 'fijo lado' }, listaMenu()) : h('div', { class: 'fijo abajo' }, nav)];
     return { hijos: partes, conMarco, medio, fija: true };
   }
   function pLogin() {
@@ -192,18 +206,39 @@
   function pVencida() {
     return { hijos: [h('div', { class: 'centro' }, UAX.escena(a.tema, h('div', { class: 'arte' }, h('h1', {}, 'Tu sesión terminó'))), h('div', { class: 'carta caja' }, h('p', {}, 'La universidad cerró la sesión. No hiciste nada malo: pasa cuando dejas el portal quieto un rato.'), h('button', { class: 'btn p ancho', type: 'button', onclick: entrar }, 'Entrar de nuevo')))] };
   }
+  // Ventana emergente del portal: la app la cierra sola con el mismo botón "Cerrar" del portal.
+  const cerrarAviso = () => { if (modelo.cerrar) pulsar(modelo.cerrar); setTimeout(() => window.close(), 250); };
+  function pOtroEquipo() {
+    return { hijos: [h('div', { class: 'centro' }, UAX.escena(a.tema, h('div', { class: 'arte' }, h('h1', {}, 'Ya entraste'))), h('div', { class: 'carta caja' }, h('p', {}, 'Se cerró la sesión que tenías abierta en otro equipo.'), h('button', { class: 'btn p ancho', type: 'button', onclick: cerrarAviso }, 'Continuar')))] };
+  }
   function pCampus() {
-    return { hijos: [saludo(modelo.ingreso ? `Último ingreso: ${modelo.ingreso.replace(/-/g, '/').replace(' ', ', ')}` : 'Bienvenido a tu campus'), h('div', { class: 'cuerpo' }, h('section', { class: 'sec' }, h('h2', {}, 'Entrar a'), h('div', { class: 'puertas' }, modelo.apps.length ? modelo.apps.map((p) => h('button', { class: 'puerta', type: 'button', onclick: () => pulsar(p.el) }, icono(ico(p.texto)), h('span', {}, p.texto), flecha()))
+    return { hijos: [saludo('Bienvenido a tu campus'), h('div', { class: 'cuerpo' }, h('section', { class: 'sec' }, h('h2', {}, 'Entrar a'), h('div', { class: 'puertas' }, modelo.apps.length ? modelo.apps.map((p) => h('button', { class: 'puerta', type: 'button', onclick: () => pulsar(p.el) }, icono(ico(p.texto)), h('span', {}, p.texto), flecha()))
         : h('button', { class: 'puerta', type: 'button', onclick: () => ir('/uniatlantico/academusoft/academicoEstudiante/inicioSeguro.jsp') }, icono('libro'), h('span', {}, 'Académico Estudiante'), flecha()))),
       modelo.acciones?.length > 0 && h('section', { class: 'sec' }, h('h2', {}, 'Tu cuenta'), h('div', { class: 'lista' }, modelo.acciones.map((x) => h('button', { class: 'ren', type: 'button', onclick: () => pulsar(x.el) }, icono({ a: 'alerta', c: 'editar', p: 'menu' }[plano(x.texto)[0]]), h('span', {}, x.texto), flecha())))),
       h('div', { class: 'ps' }, h('button', { class: 'btn', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia'), modelo.salir && h('button', { class: 'btn x', type: 'button', onclick: () => pulsar(modelo.salir) }, 'Cerrar sesión')))] };
   }
   function pPagina() { return { hijos: [principal && cabecera(modelo.titulo || 'Mi Campus UA'), h('div', { class: 'cuerpo' }, bloques(modelo.bloques))] }; }
 
+  // El panel se baja con el dedo, como en las apps del celular.
+  function arrastrar(e) {
+    if (ancha || !hoja || e.target.closest('button')) return;
+    const cab = e.currentTarget, j = cab.parentElement, y0 = e.clientY, t0 = e.timeStamp; let d = 0;
+    cab.setPointerCapture(e.pointerId); j.style.transition = 'none';
+    cab.onpointermove = (m) => { d = Math.max(0, m.clientY - y0); j.style.transform = `translateY(${d}px)`; };
+    cab.onpointerup = cab.onpointercancel = (u) => {
+      cab.onpointermove = cab.onpointerup = cab.onpointercancel = null;
+      if (u.type === 'pointerup' && (d > 110 || (d > 24 && d / (u.timeStamp - t0) > .5))) return abrirHoja(null)();
+      j.style.transition = 'transform .3s var(--cajon)'; j.style.transform = '';
+    };
+  }
   function verHoja() {
-    const marco = (t, ...c) => h('div', { class: 'velo', onclick: (e) => { if (e.target === e.currentTarget && !modelo.aviso?.length) abrirHoja(null)(); } }, h('div', { class: 'hoja', role: 'dialog', 'aria-modal': 'true', 'aria-label': t }, h('header', {}, h('h2', {}, t), hoja && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Cerrar', onclick: abrirHoja(null) }, icono('quitar'))), ...c));
+    const marco = (t, ...c) => h('div', { class: 'velo', onclick: (e) => { if (e.target === e.currentTarget && !modelo.aviso?.length) abrirHoja(null)(); } }, h('div', { class: 'hoja', role: 'dialog', 'aria-modal': 'true', 'aria-label': t }, h('header', { onpointerdown: arrastrar }, h('h2', {}, t), hoja && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Cerrar', onclick: abrirHoja(null) }, icono('quitar'))), ...c));
     if (hoja === 'ajustes') return marco('Apariencia', UAX.ajustes(a, { alternar: () => UAX.guardar({ on: false }) }));
     if (hoja === 'menu' && modelo.menu) return marco('Menú', h('div', {}, listaMenu()), modelo.salir && h('button', { class: 'btn x', type: 'button', onclick: () => pulsar(modelo.salir) }, icono('salir'), 'Cerrar sesión'));
+    if (hoja === 'grupo' && modelo.menu) {
+      const l = modelo.menu.items.filter((i) => i.grupo === abierto);
+      return marco(abierto, l.length ? h('div', { class: 'lista' }, l.map((i) => h('button', { class: 'ren', type: 'button', onclick: () => abrir(i) }, icono(ico(i.texto)), h('span', {}, i.texto), flecha()))) : esqueleto());
+    }
     if (hoja === 'clave') return marco('Recuperar contraseña', h('p', {}, 'Escribe tu usuario y tu correo institucional en el formulario oficial.'), h('button', { class: 'btn p ancho', type: 'button', onclick: () => { hoja = null; host.remove(); raizHtml.dataset.uax = 'off'; modelo.form.removeAttribute('slot'); document.querySelector('#panel_login')?.append(modelo.form); document.querySelector('#recoverypass')?.click(); activo = false; } }, 'Abrir formulario oficial'));
     if (modelo.aviso?.length) return marco('Aviso', bloques(modelo.aviso));
     return null;
@@ -218,19 +253,24 @@
     raizHtml.dataset.uax = 'on';
     ancha = a.modo === 'telefono' ? false : a.modo === 'escritorio' || innerWidth >= 820;
     const foco = [...sombra.querySelectorAll('input,select,textarea,button')].indexOf(sombra.activeElement), sc = lienzo.firstChild?.scrollTop ?? 0, sm = sombra.querySelector('.medio')?.scrollTop ?? 0, sh = sombra.querySelector('.hoja')?.scrollTop ?? 0;
-    const p = { login: pLogin, vencida: pVencida, campus: pCampus, academico: pAcademico, pagina: pPagina }[modelo.tipo]();
+    const pilAntes = sombra.querySelector('.nav [aria-current]')?.getBoundingClientRect().left;
+    const p = { login: pLogin, vencida: pVencida, otroEquipo: pOtroEquipo, campus: pCampus, academico: pAcademico, pagina: pPagina }[modelo.tipo]();
     const app = h('div', { class: 'app' + (ancha ? ' ancha' : '') + (p.conMarco ? ' hueco' : '') }, p.hijos, verHoja());
     UAX.vestir(app, a); UAX.vestir(host, a);
     if (a.modo === 'telefono' && innerWidth > 520 && principal && !p.conMarco) { app.style.width = '430px'; app.style.margin = '0 auto'; lienzo.style.cssText = `position:absolute;inset:0;background:${UAX.TEMAS[a.tema]?.linea}`; } else lienzo.style.cssText = 'position:absolute;inset:0' + (p.conMarco ? ';pointer-events:none' : '');
     host.toggleAttribute('data-hueco', !!p.conMarco);
     // Se anima solo al llegar a una pantalla o abrir un panel, no en cada redibujo.
     const clave = [modelo.tipo, modelo.titulo, vista, actual].join('|'), abierta = hoja || (modelo.aviso?.length ? 'aviso' : null), vieja = !abierta && hojaAntes && sombra.querySelector('.velo');
-    if (clave !== claveVista) app.classList.add(modelo.tipo === 'pagina' || vista === 'pagina' || (claveVista && modelo.tipo === 'academico') ? 'pasa' : 'entra');
+    const nueva = clave !== claveVista; if (claveVista) pos.set(claveVista, [sc, sm]); app.style.setProperty('--s', sentido);
+    if (nueva) app.classList.add(modelo.tipo === 'pagina' || vista === 'pagina' || (claveVista && modelo.tipo === 'academico') ? 'pasa' : 'entra');
     if (abierta && abierta !== hojaAntes) app.classList.add('abre');
     if (temaAntes && temaAntes !== a.tema) app.classList.add('cambia');
     claveVista = clave; hojaAntes = abierta; temaAntes = a.tema;
     lienzo.replaceChildren(app);
-    if (vieja) { vieja.classList.add('sale'); vieja.inert = true; app.append(vieja); setTimeout(() => vieja.remove(), 190); }
+    if (vieja) { vieja.classList.add('sale'); vieja.inert = true; app.append(vieja); setTimeout(() => vieja.remove(), 250); }
+    const pil = app.querySelector('.nav [aria-current]'); // la marca de la barra viaja hasta la pestaña nueva
+    if (pil && pilAntes != null && !calma.matches) { const x = pilAntes - pil.getBoundingClientRect().left; if (x) { pil.querySelector('.pil').animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: 320, easing: CURVA }); pil.querySelector('.ico').animate([{ transform: 'scale(.8)' }, { transform: 'none' }], { duration: 320, easing: CURVA }); } }
+    if (esTope) UAX.nativo?.({ dibujada: 1 });
     if (principal && modelo.tipo !== 'pagina') requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => UAX.nativo?.({ listo: 1 }), 120))); // ya dibujada; las páginas de paso no cuentan
     if (p.fija) {
       const arr = app.querySelector('.arriba').offsetHeight, ab = app.querySelector('.abajo')?.offsetHeight ?? 0, lado = app.querySelector('.lado'), izq = lado ? 280 : 0;
@@ -238,21 +278,27 @@
       p.medio.style.top = arr + 'px'; p.medio.style.bottom = ab + 'px'; p.medio.style.left = izq + 'px';
       if (p.conMarco) levantar(modelo.marco, arr, izq, innerWidth - izq, innerHeight - arr - ab); else soltarMarco();
     } else soltarMarco();
-    app.scrollTop = sc; const m = app.querySelector('.medio'); if (m) m.scrollTop = sm; const j = app.querySelector('.hoja'); if (j) j.scrollTop = sh;
+    const [s1, s2] = nueva ? pos.get(clave) ?? [0, 0] : [sc, sm]; // cada pantalla recuerda por dónde ibas
+    app.scrollTop = s1; const m = app.querySelector('.medio'); if (m) m.scrollTop = s2; const j = app.querySelector('.hoja'); if (j) j.scrollTop = sh;
     if (foco >= 0) sombra.querySelectorAll('input,select,textarea,button')[foco]?.focus({ preventScroll: true });
   }
   function soltarMarco() { document.querySelectorAll('[data-uax-marco]').forEach((f) => f.removeAttribute('data-uax-marco')); }
   function levantar(f, t, l, w, al) {
-    if (!f.hasAttribute('data-uax-marco')) { soltarMarco(); f.setAttribute('data-uax-marco', ''); }
+    if (!f.hasAttribute('data-uax-marco')) { soltarMarco(); f.setAttribute('data-uax-marco', ''); if (!calma.matches) f.animate([{ opacity: 0, transform: `translateX(${sentido * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: CURVA }); }
     f.dataset.uaxTitulo = actual;
     for (const [k, v] of Object.entries({ t, l, w, h: al })) f.style.setProperty('--uax-' + k, v + 'px');
   }
-  const huella = (m) => JSON.stringify(m, (k, v) => (v instanceof Element ? (k === 'el' && /^(SELECT|INPUT|TEXTAREA)$/.test(v.tagName) ? [v.value, v.checked, v.disabled, v.options?.length] : k === 'marco' ? v.name + v.id : 0) : k === 'x' ? 0 : v));
+  const huella = (m) => JSON.stringify(m, (k, v) => (v?.nodeType === 1 ? (k === 'el' && /^(SELECT|INPUT|TEXTAREA)$/.test(v.tagName) ? [v.value, v.checked, v.disabled, v.options?.length] : k === 'marco' ? v.name + v.id : 0) : k === 'x' ? 0 : v));
   let espera;
   function revisar() { clearTimeout(espera); espera = setTimeout(leerYpintar, 60); }
+  const mirados = new WeakSet();
+  function mirarMenu() { // el menú vive en otro documento: hay que vigilarlo aparte
+    const d = modelo?.menu?.caja?.contentDocument;
+    if (d?.body && !mirados.has(d)) { mirados.add(d); new MutationObserver(revisar).observe(d.body, { childList: true, subtree: true }); }
+  }
   function leerYpintar() {
     if (!activo || modelo?.tipo === 'login') return;
-    const n = UAX.leerPagina(), f = huella(n);
+    const n = UAX.leerPagina(), f = huella(n); setTimeout(mirarMenu);
     if (f === firma && modelo) { modelo = n.menu ? n : modelo; return; }
     const escribe = sombra.activeElement?.matches('input.ent,textarea.ent');
     if (escribe && modelo && Date.now() - ultimaTecla < 900) { clearTimeout(espera); espera = setTimeout(leerYpintar, 950); return; }
@@ -267,15 +313,22 @@
       sessionStorage.setItem('uax-paso', Date.now()); entrar(); return; // primera entrada: el aviso no significa nada malo
     }
     if (vacia && !document.querySelector('iframe')) { raizHtml.dataset.uax = 'off'; if (!principal) return; }
+    if (modelo.tipo === 'otroEquipo' && a.on) {
+      UAX.nativo?.({ mensaje: 'Se cerró tu sesión anterior en otro equipo.' });
+      document.body.append(host); if (!UAX.enApp) pintar();
+      setTimeout(cerrarAviso, UAX.enApp ? 0 : 1800); setTimeout(pintar, 1500); return; // si no se dejó cerrar, queda el botón
+    }
     firma = huella(modelo); if (modelo.nombre) sessionStorage.setItem(recuerdo, modelo.nombre);
-    document.body.append(host);
+    document.body.append(host); mirarMenu();
     if (!vacia) pintar();
     new MutationObserver((ms) => { if (ms.some((m) => m.target !== host && !host.contains(m.target) && m.attributeName !== 'data-uax-marco' && !(m.target.hasAttribute?.('data-uax-marco')))) { clearTimeout(espera); espera = setTimeout(leerYpintar, 220); } })
       .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'disabled', 'value', 'src'] });
   } catch (e) { console.error('[Mi Campus UA]', e); raizHtml.dataset.uax = 'off'; host.remove(); return; }
 
   addEventListener('resize', () => { if (!sombra.activeElement?.matches('input,textarea')) pintar(); });
-  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
+  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME' && e.target.hasAttribute('data-uax-marco')) ponerCarga(false); if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
+  document.addEventListener('uax-carga', () => ponerCarga(true));
+  if (!principal) addEventListener('beforeunload', () => { try { frameElement.dispatchEvent(new CustomEvent('uax-carga', { bubbles: true })); } catch { /* otro sitio */ } });
   UAX.api.storage.onChanged.addListener(async () => { a = await UAX.leer(); ponerVista(); firma = ''; if (modelo.tipo === 'login') pintar(); else { modelo = UAX.leerPagina(); firma = huella(modelo); pintar(); } });
 
   // ---------- Sesión activa ----------

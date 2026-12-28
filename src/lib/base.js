@@ -2,7 +2,7 @@
 var UAX = globalThis.UAX = {};
 UAX.api = globalThis.browser ?? globalThis.chrome;
 UAX.ENTRAR = 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp';
-UAX.INICIAL = { on: true, tema: 'ua', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, letra: 1 };
+UAX.INICIAL = { on: true, tema: 'ua', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, letra: 1, fuente: 'tema' };
 
 UAX.h = (tag, props, ...hijos) => {
   const el = document.createElement(tag);
@@ -46,6 +46,9 @@ UAX.icono = (n) => {
   p.setAttribute('d', TRAZOS[n] ?? TRAZOS.lista); s.append(p); return s;
 };
 UAX.plano = (t) => (t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-UAX.limpio = (t) => (t ?? '').replace(/[\s\u00a0]+/g, ' ').trim();
+// El portal pierde algunas tildes y manda "sesi?n" o "matr?cula": se reponen solo dentro de palabras conocidas.
+const TILDES = [[/([a-z])i\?n(?![a-z])/gi, '$1ión'], [/matr\?cula/gi, 'matrícula'], [/acad\?mic/gi, 'académic'], [/c\?digo/gi, 'código'], [/cr\?dito/gi, 'crédito'], [/per\?odo/gi, 'período'], [/n\?mero/gi, 'número'], [/p\?gina/gi, 'página'], [/categor\?a/gi, 'categoría'], [/tel\?fono/gi, 'teléfono'], [/contrase\?a/gi, 'contraseña'], [/(^|[^a-z])a\?o(s?)(?![a-z])/gi, '$1año$2']];
+UAX.reparar = (t) => (/[a-z]\?[a-z]/i.test(t) ? TILDES.reduce((x, [re, por]) => x.replace(re, (m, ...g) => { const r = por.replace(/\$(\d)/g, (_, n) => g[n - 1] ?? ''); return m === m.toUpperCase() ? r.toUpperCase() : /^[A-Z]/.test(m) ? r[0].toUpperCase() + r.slice(1) : r; }), t) : t);
+UAX.limpio = (t) => UAX.reparar((t ?? '').replace(/[\s\u00a0]+/g, ' ').trim());
 UAX.leer = async () => ({ ...UAX.INICIAL, ...(await UAX.api.storage.local.get(Object.keys(UAX.INICIAL))) });
 UAX.guardar = (x) => UAX.api.storage.local.set(x);
