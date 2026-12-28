@@ -61,13 +61,13 @@ textarea.ent{min-height:110px}.marca{width:24px;height:24px;accent-color:var(--m
 .sw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;cursor:pointer}.sw small{color:var(--suave);font-size:.88em;grid-column:1}.sw input{width:26px;height:26px;accent-color:var(--marca);grid-row:1/3;grid-column:2}
 .recorte{display:grid;gap:12px;justify-items:center}.recorte canvas{width:240px;height:240px;border-radius:50%;touch-action:none;cursor:grab;background:var(--tinte)}.recorte input{width:240px;accent-color:var(--marca)}
 .centro{min-height:100%;display:grid;grid-template-rows:auto 1fr;}
-.centro .arte{background:var(--cab) var(--dibujo) right bottom/auto 100% no-repeat;color:#fff;padding:26px 22px 54px;min-height:190px;display:grid;align-content:end;gap:4px}.centro .arte h1{font-size:2em}.centro .arte p{max-width:11em}
+.centro .arte{background:var(--cab) var(--dibujo) right bottom/auto 100% no-repeat;color:#fff;padding:26px 22px 54px;min-height:190px;display:grid;align-content:end;gap:4px}.centro .arte h1{font-size:min(2em,9.5vw)}.centro .arte p{max-width:11em;font-size:min(1em,5.6vw)}
 .centro .caja{width:min(100% - 28px,430px);margin:-32px auto 28px;display:grid;gap:16px;align-self:start}
 .error{background:#fde2df;color:#7d1a13;border-radius:12px;padding:12px 14px}.error:empty{display:none}
 .nota-l{color:var(--suave);font-size:.88em}
 .volver{border:0;border-radius:99px;background:#0b3a78;color:#fff;padding:12px 18px;font:600 15px system-ui,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.3)}
 .ancha .cuerpo{padding:22px 26px}.ancha .modulos{grid-template-columns:repeat(auto-fill,minmax(min(100%,11em),1fr))}.ancha .velo{align-items:center}.ancha .hoja{border-radius:var(--radio)}
-@media (max-width:430px){.saludo{background-position:right -4em center}}
+@media (max-width:430px){.saludo{background-position:right -4em center}.centro .arte{background-position:right -4.5em bottom}}
 .btn,.nav button,.item,.dias button,.seg button,.tema,.redondo{transition:transform .16s var(--sale),background-color .18s,color .18s,border-color .18s,filter .18s}
 .btn:active,.tema:active,.dias button:active,.redondo:active{transform:scale(.96)}.nav button .ico{transition:transform .22s var(--sale)}.nav button:active .ico{transform:scale(.86)}
 .app{--sale:cubic-bezier(.2,.8,.2,1)}
