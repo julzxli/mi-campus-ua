@@ -1,0 +1,215 @@
+package co.micampus.ua;
+
+import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Message;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.Set;
+
+/** Un navegador que solo abre el Campus de la Universidad del Atlántico, con la interfaz de Mi Campus UA. */
+public class MainActivity extends Activity {
+    static final String HOST = "campusit.uniatlantico.edu.co";
+    static final String ENTRADA = "https://" + HOST + "/uniatlantico/hermesoft/vortal/login.jsp";
+    static final Set<String> ORIGEN = Collections.singleton("https://" + HOST);
+    private static final int ARCHIVO = 7;
+    private static final long DOCE_HORAS = 12 * 3600_000L;
+
+    private final Deque<WebView> ventanas = new ArrayDeque<>();
+    private FrameLayout raiz;
+    private SharedPreferences ajustes;
+    private ValueCallback<Uri[]> esperaArchivo;
+    private String interfaz;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        ajustes = getSharedPreferences("app", MODE_PRIVATE);
+        raiz = new FrameLayout(this);
+        pintarFondo(ajustes.getString("color", "#0b3a78"));
+        raiz.setOnApplyWindowInsetsListener((v, in) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED;
+            }
+            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+            return in.consumeSystemWindowInsets();
+        });
+        setContentView(raiz);
+        interfaz = leer("campus.js");
+        WebView principal = nuevaVentana();
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+            Toast.makeText(this, "Actualiza \"Android System WebView\" en Play Store para ver Mi Campus UA.", Toast.LENGTH_LONG).show();
+
+        // Sin "recordar", cada arranque empieza limpio; con él, la sesión dura hasta 12 horas.
+        boolean conservar = ajustes.getBoolean("recordar", false) && System.currentTimeMillis() - ajustes.getLong("uso", 0) < DOCE_HORAS;
+        if (conservar) principal.loadUrl(ENTRADA);
+        else CookieManager.getInstance().removeAllCookies(x -> principal.loadUrl(ENTRADA));
+        Actualizador.buscar(this);
+    }
+
+    private String leer(String nombre) {
+        try (InputStream in = getAssets().open(nombre); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] t = new byte[8192];
+            for (int n; (n = in.read(t)) > 0; ) out.write(t, 0, n);
+            return out.toString("UTF-8");
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+    }
+
+    private void pintarFondo(String color) {
+        try { raiz.setBackgroundColor(Color.parseColor(color)); } catch (IllegalArgumentException ignorado) { }
+    }
+
+    private WebView nuevaVentana() {
+        WebView w = new WebView(this);
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setSupportMultipleWindows(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(w, false);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+            WebViewCompat.addWebMessageListener(w, "UAXNativo", ORIGEN, (v, m, origen, principal, resp) -> {
+                try {
+                    JSONObject o = new JSONObject(m.getData());
+                    ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putString("color", o.getString("color")).apply();
+                    pintarFondo(o.getString("color"));
+                } catch (org.json.JSONException ignorado) { }
+            });
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+            WebViewCompat.addDocumentStartJavaScript(w, interfaz, ORIGEN);
+        w.setWebViewClient(new Cliente());
+        w.setWebChromeClient(new Cromo());
+        w.setDownloadListener((url, agente, disp, mime, tam) -> descargar(url, agente, disp, mime));
+        raiz.addView(w, new FrameLayout.LayoutParams(-1, -1));
+        ventanas.push(w);
+        return w;
+    }
+
+    private void cerrar(WebView w) {
+        if (ventanas.size() < 2 || !ventanas.remove(w)) return;
+        raiz.removeView(w);
+        w.destroy();
+    }
+
+    private void descargar(String url, String agente, String disp, String mime) {
+        if (!url.startsWith("https://")) { Toast.makeText(this, "No se pudo descargar este archivo.", Toast.LENGTH_LONG).show(); return; }
+        String nombre = URLUtil.guessFileName(url, disp, mime);
+        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url)).setMimeType(mime).addRequestHeader("User-Agent", agente)
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nombre);
+        String c = CookieManager.getInstance().getCookie(url);
+        if (c != null) r.addRequestHeader("Cookie", c);
+        WebView w = ventanas.peek();
+        if (w != null && w.getUrl() != null) r.addRequestHeader("Referer", w.getUrl());
+        getSystemService(DownloadManager.class).enqueue(r);
+        Toast.makeText(this, "Descargando " + nombre, Toast.LENGTH_SHORT).show();
+    }
+
+    private boolean esCampus(Uri u) { return "https".equals(u.getScheme()) && HOST.equalsIgnoreCase(u.getHost()); }
+
+    private class Cliente extends WebViewClient {
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl();
+            if (esCampus(u) || !r.isForMainFrame()) return false;
+            if ("http".equals(u.getScheme()) && HOST.equalsIgnoreCase(u.getHost())) { v.loadUrl(u.buildUpon().scheme("https").build().toString()); return true; }
+            if ("about".equals(u.getScheme())) return false;
+            // Todo lo que no es el Campus se abre en el navegador normal, donde se ve la dirección.
+            String esquema = String.valueOf(u.getScheme());
+            if (esquema.equals("https") || esquema.equals("http") || esquema.equals("mailto") || esquema.equals("tel")) {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); }
+                catch (android.content.ActivityNotFoundException e) { Toast.makeText(MainActivity.this, "No hay una app para abrir este enlace.", Toast.LENGTH_LONG).show(); }
+            }
+            if (v.copyBackForwardList().getSize() == 0) v.post(() -> cerrar(v));
+            return true;
+        }
+
+        @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+            if (!r.isForMainFrame()) return;
+            String h = "<meta name=viewport content='width=device-width'><style>body{font:17px/1.5 sans-serif;background:#f3f6fb;color:#14233b;padding:28px}a{display:inline-block;background:#0b3a78;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:bold}</style>"
+                    + "<h2>No se pudo abrir el Campus</h2><p>Revisa tu conexión. Si tienes internet, puede que el portal de la universidad esté caído.</p><a href='" + ENTRADA + "'>Reintentar</a>";
+            v.loadDataWithBaseURL("https://" + HOST + "/", h.replace("<h2>", "<body><h2>"), "text/html", "UTF-8", null);
+        }
+
+        @Override public void onPageStarted(WebView v, String url, Bitmap icono) { CookieManager.getInstance().flush(); }
+    }
+
+    private class Cromo extends WebChromeClient {
+        @Override public boolean onCreateWindow(WebView v, boolean dialogo, boolean gesto, Message m) {
+            if (ventanas.size() >= 6) return false;
+            WebView w = nuevaVentana();
+            ((WebView.WebViewTransport) m.obj).setWebView(w);
+            m.sendToTarget();
+            return true;
+        }
+        @Override public void onCloseWindow(WebView w) { cerrar(w); }
+        @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
+            if (esperaArchivo != null) esperaArchivo.onReceiveValue(null);
+            esperaArchivo = cb;
+            try { startActivityForResult(p.createIntent(), ARCHIVO); return true; }
+            catch (android.content.ActivityNotFoundException e) { esperaArchivo = null; return false; }
+        }
+    }
+
+    @Override protected void onActivityResult(int cod, int res, Intent datos) {
+        super.onActivityResult(cod, res, datos);
+        if (cod != ARCHIVO || esperaArchivo == null) return;
+        esperaArchivo.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, datos));
+        esperaArchivo = null;
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        WebView w = ventanas.peek();
+        if (ventanas.size() > 1) cerrar(w);
+        else moveTaskToBack(true); // No retroceder: el portal cierra la sesión si se vuelve atrás.
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        ajustes.edit().putLong("uso", System.currentTimeMillis()).apply();
+        CookieManager.getInstance().flush();
+    }
+
+    @Override protected void onDestroy() {
+        for (WebView w : ventanas) w.destroy();
+        ventanas.clear();
+        super.onDestroy();
+    }
+}

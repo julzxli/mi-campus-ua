@@ -1,0 +1,14 @@
+/* Evita el parpadeo de la página vieja. Si algo falla, a los 4 s se muestra sola. */
+@keyframes uax-ver { to { visibility: visible; } }
+html:not([data-uax]) body { visibility: hidden; animation: uax-ver 0s 4s forwards; }
+html[data-uax="on"], html[data-uax="on"] body { overflow: hidden !important; width: 100% !important; height: 100% !important; margin: 0 !important; background: none !important; }
+html[data-uax="on"] body * { visibility: hidden !important; }
+html[data-uax="on"] body > uax-app, html[data-uax="on"] body > uax-app * { visibility: visible !important; }
+uax-app { all: initial; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; display: block !important; }
+uax-app[data-hueco] { pointer-events: none; }
+html[data-uax="off"] uax-app { inset: auto 12px 12px auto !important; }
+html[data-uax="on"] body iframe[data-uax-marco] {
+  visibility: visible !important; display: block !important; position: fixed !important; border: 0 !important;
+  top: var(--uax-t) !important; left: var(--uax-l) !important; width: var(--uax-w) !important; height: var(--uax-h) !important;
+  max-width: none !important; max-height: none !important; z-index: 2147483000 !important; background: transparent !important;
+}

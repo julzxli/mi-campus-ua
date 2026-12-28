@@ -1,0 +1,51 @@
+// Utilidades compartidas por la app, el panel y las pruebas.
+var UAX = globalThis.UAX = {};
+UAX.api = globalThis.browser ?? globalThis.chrome;
+UAX.ENTRAR = 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp';
+UAX.INICIAL = { on: true, tema: 'ua', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, letra: 1 };
+
+UAX.h = (tag, props, ...hijos) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props ?? {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k in el && k !== 'list' && k !== 'form' && k !== 'style') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...hijos.flat(9).filter((x) => x != null && x !== false));
+  return el;
+};
+
+const TRAZOS = {
+  inicio: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',
+  horario: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
+  notas: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4',
+  pagos: 'M3 6h18v12H3zM3 10h18M7 15h3',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  libro: 'M12 6c-2-1.5-5-2-8-1.500V18c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.500V4.500C17 4 14 4.5 12 6zM12 6v13.5',
+  persona: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6',
+  lista: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  mas: 'M12 5v14M5 12h14',
+  quitar: 'M6 6l12 12M18 6L6 18',
+  grado: 'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6',
+  correo: 'M3 6h18v12H3zM3 7l9 7 9-7',
+  maletin: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
+  alerta: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  paleta: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.5.3-2.8 2-2.800H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10zM7.5 11h.01M11 7.500h.01M16 9h.01',
+  atras: 'M15 5l-7 7 7 7',
+  salir: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9',
+  abrir: 'M9 5l7 7-7 7',
+  ojo: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  camara: 'M4 8h4l1.5-3h5L16 8h4v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'
+};
+UAX.icono = (n) => {
+  const S = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(S, 'svg'), p = document.createElementNS(S, 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico'); s.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', TRAZOS[n] ?? TRAZOS.lista); s.append(p); return s;
+};
+UAX.plano = (t) => (t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+UAX.limpio = (t) => (t ?? '').replace(/[\s\u00a0]+/g, ' ').trim();
+UAX.leer = async () => ({ ...UAX.INICIAL, ...(await UAX.api.storage.local.get(Object.keys(UAX.INICIAL))) });
+UAX.guardar = (x) => UAX.api.storage.local.set(x);

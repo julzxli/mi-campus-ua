@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+def v = new groovy.json.JsonSlurper().parse(file('../../src/manifest.json')).version
+def n = v.tokenize('.')*.toInteger()
+android {
+    namespace 'co.micampus.ua'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'co.micampus.ua'
+        minSdk 29
+        targetSdk 36
+        versionName v
+        versionCode n[0] * 10000 + n[1] * 100 + n[2]
+        buildConfigField 'String', 'REPO', '"' + (System.getenv('GITHUB_REPOSITORY') ?: 'julzxli/mi-campus-ua') + '"'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs { propia {
+        if (System.getenv('FIRMA_ARCHIVO')) {
+            storeFile file(System.getenv('FIRMA_ARCHIVO')); storeType 'pkcs12'
+            storePassword System.getenv('FIRMA_CLAVE'); keyAlias 'micampus'; keyPassword System.getenv('FIRMA_CLAVE')
+        }
+    } }
+    buildTypes { release { minifyEnabled false; if (System.getenv('FIRMA_ARCHIVO')) signingConfig signingConfigs.propia } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.14.0' }

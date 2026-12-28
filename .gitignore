@@ -1,0 +1,10 @@
+dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/campus.js
+*.jks
+*.p12
+*.keystore
+local.properties
+node_modules/

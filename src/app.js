@@ -1,0 +1,249 @@
+// APP: dibuja la interfaz propia con los datos del lector.
+(async () => {
+  const { h, icono, plano } = UAX, raizHtml = document.documentElement;
+  if (!raizHtml || raizHtml.tagName !== 'HTML') return;
+  const esTope = window === top;
+  // El ancho de celular lo decide la página superior, aunque sea un marco.
+  let a = await UAX.leer();
+  const ponerVista = () => {
+    if (!esTope || !document.head) return;
+    let m = document.querySelector('meta[name=viewport]');
+    if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.append(m); }
+    m.content = a.on && a.modo !== 'escritorio' ? 'width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover' : 'width=1100';
+  };
+  ponerVista();
+  if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
+  ponerVista();
+  if (!document.body || document.body.tagName === 'FRAMESET') { raizHtml.dataset.uax = 'off'; return; }
+
+  // ¿Somos la pantalla principal? (tope, o un marco cuyos padres son solo <frameset>)
+  const principal = (() => { try { for (let w = window; w !== w.parent; w = w.parent) if (w.parent.document.body?.tagName !== 'FRAMESET') return false; return true; } catch { return false; } })();
+  if (!principal && (innerHeight < 60 || innerWidth < 200)) { raizHtml.dataset.uax = 'off'; return; }
+
+  const host = document.createElement('uax-app'), sombra = host.attachShadow({ mode: 'open' }), lienzo = h('div');
+  sombra.append(h('style', {}, UAX.CSS), lienzo);
+  // El portal bloquea Retroceso, Shift y F-teclas: que no alcance nuestros campos.
+  for (const ev of ['keydown', 'keyup', 'keypress', 'mouseup', 'contextmenu']) host.addEventListener(ev, (e) => e.stopPropagation());
+
+  let modelo, vista = 'inicio', hoja = null, ancha = false, firma = '', dia = null, actual = '';
+  const recuerdo = 'uax-nombre';
+
+  // ---------- Controles: cada uno acciona el original ----------
+  const avisar = (el, ...evs) => evs.forEach((e) => el.dispatchEvent(new Event(e, { bubbles: true })));
+  const pulsar = (el) => { el.dispatchEvent(new CustomEvent('uax-pulsar', { bubbles: true })); setTimeout(revisar, 120); };
+  function control(p, rot) {
+    const el = p.el;
+    if (p.c === 'texto') return h('span', { class: 'tx' + (p.bien ? ' bien' : '') }, p.texto);
+    if (p.c === 'foto') return h('img', { class: 'ft', src: p.src, alt: p.texto });
+    if (p.c === 'icono') return h('img', { class: 'ic', src: p.src, alt: p.texto, title: p.texto });
+    if (p.c === 'boton') {
+      const t = plano(p.texto), fuerte = el.type === 'submit' || /^(continuar|consultar|ingresar|aceptar|registrar|agregar|matricular|guardar|enviar|buscar)/.test(t);
+      return h('button', { type: 'button', disabled: el.disabled, class: /^(salir|cancelar materia|eliminar)/.test(t) ? 'btn x' : fuerte ? 'btn p' : p.enlace && p.texto.length > 26 ? 'enl' : 'btn', onclick: () => pulsar(el) }, p.texto);
+    }
+    if (p.c === 'marca') return h('input', { type: el.type, class: 'marca', name: el.type === 'radio' ? 'r-' + el.name : null, checked: el.checked, disabled: el.disabled, 'aria-label': rot || 'Seleccionar', onclick: () => pulsar(el) });
+    if (p.c === 'lista') {
+      const s = h('select', { class: 'ent', disabled: el.disabled, multiple: el.multiple, 'aria-label': rot || 'Elegir', onchange: () => { [...s.options].forEach((o, i) => { el.options[i].selected = o.selected; }); avisar(el, 'input', 'change'); setTimeout(revisar, 120); } },
+        [...el.options].map((o) => h('option', { value: o.value, disabled: o.disabled }, o.text)));
+      [...s.options].forEach((o, i) => { o.selected = el.options[i].selected; });
+      return s;
+    }
+    const n = h(p.c === 'area' ? 'textarea' : 'input', { class: 'ent', disabled: el.disabled, readOnly: el.readOnly, 'aria-label': rot || el.placeholder || el.title || 'Escribir', placeholder: el.placeholder || null });
+    if (p.c === 'campo') { n.type = el.type; if (el.maxLength > 0) n.maxLength = el.maxLength; if (el.accept) n.accept = el.accept; }
+    if (el.type === 'file') n.addEventListener('change', () => { el.files = n.files; avisar(el, 'input', 'change'); });
+    else {
+      n.value = el.value;
+      n.addEventListener('focus', () => avisar(el, 'focus'));
+      n.addEventListener('input', () => { el.value = n.value; avisar(el, 'input', 'keyup'); if (el.value !== n.value) n.value = el.value; });
+      n.addEventListener('change', () => { avisar(el, 'change', 'blur'); n.value = el.value; });
+    }
+    return n;
+  }
+  const grupo = (ps, rot) => h('div', { class: 'ps' }, ps.map((p) => control(p, rot)));
+  const tx = (ps) => ps.filter((p) => p.c === 'texto').map((p) => p.texto).join(' ');
+  const RE_NOTA = /^(nota|notas|definitiva|def\b|calificacion|promedio|habilitacion|parcial|corte|final)/;
+  function valor(ps, cab) {
+    const t = tx(ps);
+    if (RE_NOTA.test(plano(cab)) && /^[0-5]([.,]\d+)?$/.test(t)) return h('span', { class: 'nota' + (parseFloat(t.replace(',', '.')) < 3 ? ' baja' : '') }, t);
+    return grupo(ps, cab);
+  }
+
+  // ---------- Bloques ----------
+  const DIAS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+  function horario(b) {
+    const cols = b.cab.map((c, i) => [DIAS.indexOf(plano(c.texto)), i, c.texto]).filter((c) => c[0] >= 0);
+    const clases = cols.map(([, i]) => b.filas.flatMap((f) => {
+      const t = tx(f.celdas[i]), extra = f.celdas[i].filter((p) => p.c !== 'texto'); if (!t && !extra.length) return [];
+      const m = t.match(/(\d{1,2}:\d{2})\s*(?:am|pm)?\s*(?:-|a)\s*(\d{1,2}:\d{2})/i);
+      const mat = f.grupo || tx(f.celdas.find((_, k) => !cols.some((c) => c[1] === k)) ?? []);
+      const resto = t.split('\n').filter((l) => !m || !l.includes(m[0])).join(' · ');
+      return [{ m, hora: m ? m[1].padStart(5, '0') : '99', mat: mat || resto, det: mat ? resto : '', extra }];
+    }).sort((x, y) => x.hora.localeCompare(y.hora)));
+    const hoy = (new Date().getDay() + 6) % 7, conHoy = cols.findIndex((c) => c[0] === hoy);
+    if (dia == null || dia >= cols.length) dia = clases[conHoy]?.length ? conHoy : Math.max(0, clases.findIndex((c) => c.length));
+    const hr = (c) => c.m && h('time', {}, `${c.m[1]} – ${c.m[2]}`);
+    if (ancha) {
+      const s = h('div', { class: 'semana' }, cols.map((c, i) => h('div', { class: 'dia' }, h('h3', {}, c[2]), clases[i].map((k) => h('div', { class: 'bl' }, hr(k), h('b', {}, k.mat), k.det && h('span', {}, k.det), k.extra.map((p) => control(p)))))));
+      s.style.setProperty('--n', cols.length); return h('div', { class: 'carta' }, s);
+    }
+    return h('div', { class: 'carta sec' }, h('div', { class: 'dias', role: 'group', 'aria-label': 'Día' }, cols.map((c, i) => h('button', { type: 'button', 'aria-pressed': String(i === dia), 'data-n': String(clases[i].length), onclick: () => { dia = i; pintar(); } }, c[2].slice(0, 3)))),
+      clases[dia].length ? clases[dia].map((k) => h('div', { class: 'clase' }, hr(k) || h('span'), h('div', {}, h('b', {}, k.mat), k.det && h('div', {}, h('small', {}, k.det)), k.extra.map((p) => control(p))))) : h('p', { class: 'nota-l' }, 'No tienes clases este día.'));
+  }
+  function datos(b) {
+    if (b.cab.filter((c) => DIAS.includes(plano(c.texto))).length >= 5) return horario(b);
+    if (!b.filas.length) return h('div', { class: 'carta' }, h('p', { class: 'nota-l' }, 'No hay información para mostrar aquí.'));
+    if (b.filas.length === 1) return h('div', { class: 'carta kv' }, b.cab.map((c, i) => (c.texto || b.filas[0].celdas[i].length) ? h('div', {}, h('span', { class: 'rot' }, c.texto), b.filas[0].celdas[i].length ? h('b', {}, valor(b.filas[0].celdas[i], c.texto)) : h('span', {}, '–')) : null));
+    if (ancha) {
+      let g = '';
+      return h('div', { class: 'carta tabla' }, h('table', {}, h('thead', {}, h('tr', {}, b.cab.map((c) => h('th', { scope: 'col' }, c.texto)))),
+        h('tbody', {}, b.filas.flatMap((f) => { const t = f.grupo !== g && f.grupo ? h('tr', { class: 'g' }, h('td', { colSpan: b.cab.length }, f.grupo)) : null; g = f.grupo; return [t, h('tr', {}, f.celdas.map((c, i) => h('td', {}, valor(c, b.cab[i].texto))), )]; }))));
+    }
+    // Celular: una tarjeta por fila; encabeza la columna que mejor la identifica.
+    let kt = b.cab.findIndex((c) => /^(materia|asignatura|nombre|programa|requisito|concepto|descripcion)/.test(plano(c.texto)));
+    if (kt < 0) kt = b.cab.findIndex((c, i) => c.texto && tx(b.filas[0].celdas[i]));
+    return h('div', { class: 'filas' }, b.filas.map((f) => {
+      const sel = f.celdas.flat().find((p) => p.c === 'marca');
+      return h('div', { class: 'fila' }, f.grupo && h('span', { class: 'rot' }, f.grupo),
+        h('div', { class: 'ps' }, sel && control(sel, tx(f.celdas[kt] ?? [])), h('span', { class: 'cabz' }, kt >= 0 ? tx(f.celdas[kt]) : '')),
+        f.celdas.map((c, i) => {
+          const ps = c.filter((p) => p !== sel && !(i === kt && p.c === 'texto')); if (!ps.length) return null;
+          return b.cab[i].texto ? h('div', { class: 'par' + (ps.some((p) => ['campo', 'lista', 'area'].includes(p.c)) ? ' ctl' : '') }, h('span', { class: 'rot' }, b.cab[i].texto), valor(ps, b.cab[i].texto)) : grupo(ps);
+        }), f.tr && h('button', { type: 'button', class: 'btn', onclick: () => pulsar(f.tr) }, 'Abrir'));
+    }));
+  }
+  function bloque(b) {
+    if (b.t === 'titulo') return h('h2', {}, b.texto);
+    if (b.t === 'subtitulo') return h('h3', {}, b.texto);
+    if (b.t === 'datos') return datos(b);
+    if (b.t === 'pares') return h('div', { class: 'carta kv' }, b.pares.map((p) => h('div', {}, p.rot && h('span', { class: 'rot' }, p.rot), p.ps.length ? grupo(p.ps, p.rot) : '–')));
+    return b.ps.every((p) => p.c === 'boton') ? grupo(b.ps) : h('div', { class: 'carta' }, grupo(b.ps));
+  }
+  const bloques = (bs) => bs.map(bloque);
+
+  // ---------- Navegación ----------
+  const ICO = [[/horario/, 'horario'], [/consultar matricula/, 'lista'], [/deuda/, 'alerta'], [/calific|nota/, 'notas'], [/liquid|deuda|pago/, 'pagos'], [/hoja de vida|datos pers/, 'persona'], [/pensum|materia/, 'libro'], [/inclusion|matricula/, 'mas'], [/cancelar/, 'quitar'], [/grado/, 'grado'], [/correo/, 'correo'], [/practica/, 'maletin'], [/demanda/, 'lista'], [/academico/, 'libro']];
+  const ico = (t) => (/cancelar/.test(plano(t)) ? 'quitar' : /horario/.test(plano(t)) ? 'horario' : (ICO.find(([re]) => re.test(plano(t))) ?? [0, 'lista'])[1]);
+  const GRUPOS = [['Mi semestre', /^(horario$|calificaciones|consultar matricula|consultar pensum)/], ['Matrícula y materias', /matricula en|oferta|horarios por|inclusion|cancelar|vacacional|demanda/], ['Pagos', /liquidacion|deudas/], ['Grado y documentos', /grado|certificad|practica/]];
+  const abrir = (i) => { actual = i.texto; hoja = null; const tieneHijos = modelo.menu.items.some((x) => x.grupo === i.texto); if (!tieneHijos && !/^(calificaciones|vacacional|certificados|hoja de vida)$/.test(plano(i.texto))) vista = 'pagina'; else { hoja = 'menu'; } pulsar(i.el); pintar(); };
+  const nombre = () => a.apodo || (modelo.nombre || sessionStorage.getItem(recuerdo) || '').toLowerCase().split(' ').slice(0, 1).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join('');
+  const abrirHoja = (n) => () => { hoja = n; pintar(); };
+  const foto = () => UAX.avatar({ ...a, nombre: nombre() }, '', { type: 'button', 'aria-label': 'Apariencia y foto', onclick: abrirHoja('ajustes') });
+  const saludo = (t) => h('div', { class: 'saludo' }, UAX.avatar({ ...a, nombre: nombre() }, 'gr', { type: 'button', 'aria-label': 'Apariencia y foto', onclick: abrirHoja('ajustes') }), h('div', {}, h('h1', {}, nombre() ? `Hola, ${nombre()}` : 'Hola'), h('p', {}, t)));
+  const salir = () => modelo.salir && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Cerrar sesión', onclick: () => pulsar(modelo.salir) }, icono('salir'));
+  const listaMenu = () => modelo.menu.items.map((i) => h('button', { class: 'item' + (i.grupo ? ' hijo' : ''), type: 'button', 'aria-current': actual === i.texto && vista === 'pagina' ? 'page' : null, onclick: () => abrir(i) }, icono(ico(i.texto)), i.texto));
+  const cabecera = (t, atras) => h('div', { class: 'cab' }, atras && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Volver al inicio', onclick: atras }, icono('atras')), h('div', { class: 't' }, h('b', {}, t)), foto(), salir());
+
+  function pAcademico() {
+    const it = modelo.menu.items, busca = (re) => it.find((i) => re.test(plano(i.texto)));
+    const usados = new Set();
+    const inicio = () => {
+      const gs = GRUPOS.map(([t, re]) => [t, it.filter((i) => !i.grupo && !usados.has(i) && re.test(plano(i.texto)) && usados.add(i))]);
+      gs.push(['Más opciones', it.filter((i) => !i.grupo && !usados.has(i))]);
+      return [saludo('¿Qué necesitas hoy?'), h('div', { class: 'cuerpo' }, gs.filter((g) => g[1].length).map(([t, l]) => h('section', { class: 'sec' }, h('h2', {}, t), h('div', { class: 'modulos' }, l.map((i) => h('button', { class: 'mod', type: 'button', onclick: () => abrir(i) }, icono(ico(i.texto)), i.texto))))))];
+    };
+    const nav = h('nav', { class: 'nav', 'aria-label': 'Principal' }, [['Inicio', 'inicio', null], ['Horario', 'horario', busca(/^horario$/)], ['Notas', 'notas', busca(/^calificaciones/)], ['Pagos', 'pagos', busca(/^liquidacion/)], ['Menú', 'menu', 'menu']].map(([t, i, x]) => x === undefined ? null :
+      h('button', { type: 'button', 'aria-current': (x === null ? vista === 'inicio' : vista === 'pagina' && x.texto === actual) ? 'page' : null, onclick: () => { if (x === null) { vista = 'inicio'; pintar(); } else if (x === 'menu') abrirHoja('menu')(); else abrir(x); } }, icono(i), t)));
+    const cab = cabecera(vista === 'pagina' ? actual : 'Mi Campus UA', vista === 'pagina' ? () => { vista = 'inicio'; pintar(); } : null);
+    const conMarco = vista === 'pagina' && modelo.marco;
+    const medio = h('div', { class: 'fijo medio', style: 'overflow:auto;background:var(--fondo);left:0;right:0' }, vista === 'inicio' ? inicio() : h('div', { class: 'cuerpo' }, bloques(modelo.bloques)));
+    const partes = [h('div', { class: 'fijo arriba' }, cab), !conMarco && medio, ancha ? h('div', { class: 'fijo lado' }, listaMenu()) : h('div', { class: 'fijo abajo' }, nav)];
+    return { hijos: partes, conMarco, medio, fija: true };
+  }
+  function pLogin() {
+    const f = modelo.form;
+    if (f.parentElement !== host) {
+      f.slot = 'login';
+      const u = f.querySelector('[name=usuario]'), c = f.querySelector('[type=password]');
+      u.autocomplete = 'username'; u.autocapitalize = 'none'; u.setAttribute('autocorrect', 'off'); c.autocomplete = 'current-password'; u.placeholder = c.placeholder = '';
+      const l = f.querySelectorAll('label.control-label'); if (l[0]) l[0].textContent = 'Usuario'; if (l[1]) l[1].textContent = 'Contraseña';
+      host.append(f);
+      document.head.append(h('style', {}, UAX.CSS_LOGIN));
+    }
+    return { hijos: [h('div', { class: 'centro' }, h('div', { class: 'arte' }, h('h1', {}, 'Mi Campus UA'), h('p', {}, 'Entra con tu usuario del Campus IT')),
+      h('div', { class: 'carta caja' }, h('slot', { name: 'login' }), h('button', { class: 'enl', type: 'button', onclick: abrirHoja('clave') }, 'Olvidé mi contraseña'), h('button', { class: 'btn ancho', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia'),
+        h('p', { class: 'nota-l' }, 'App estudiantil no oficial. Tu contraseña va directo a la universidad; esta extensión no la guarda.')))] };
+  }
+  const entrar = () => { const l = document.createElement('a'); l.href = UAX.ENTRAR; l.target = '_top'; document.body.append(l); l.click(); };
+  function pVencida() {
+    return { hijos: [h('div', { class: 'centro' }, h('div', { class: 'arte' }, h('h1', {}, 'Tu sesión terminó')), h('div', { class: 'carta caja' }, h('p', {}, 'La universidad cerró la sesión. No hiciste nada malo: pasa cuando dejas el portal quieto un rato.'), h('button', { class: 'btn p ancho', type: 'button', onclick: entrar }, 'Entrar de nuevo')))] };
+  }
+  function pCampus() {
+    return { hijos: [saludo('Bienvenido a tu campus'), h('div', { class: 'cuerpo' }, h('section', { class: 'sec' }, h('h2', {}, 'Entrar a'), h('div', { class: 'modulos' }, modelo.apps.map((p) => h('button', { class: 'mod gr', type: 'button', onclick: () => pulsar(p.el) }, icono(ico(p.texto)), p.texto)))),
+      h('div', { class: 'ps' }, h('button', { class: 'btn', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia'), modelo.salir && h('button', { class: 'btn x', type: 'button', onclick: () => pulsar(modelo.salir) }, 'Cerrar sesión')))] };
+  }
+  function pPagina() { return { hijos: [principal && cabecera(modelo.titulo || 'Mi Campus UA'), h('div', { class: 'cuerpo' }, bloques(modelo.bloques))] }; }
+
+  function verHoja() {
+    const marco = (t, ...c) => h('div', { class: 'velo', onclick: (e) => { if (e.target === e.currentTarget && !modelo.aviso?.length) abrirHoja(null)(); } }, h('div', { class: 'hoja', role: 'dialog', 'aria-modal': 'true', 'aria-label': t }, h('header', {}, h('h2', {}, t), hoja && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Cerrar', onclick: abrirHoja(null) }, icono('quitar'))), ...c));
+    if (hoja === 'ajustes') return marco('Apariencia', UAX.ajustes(a, { alternar: () => UAX.guardar({ on: false }) }));
+    if (hoja === 'menu' && modelo.menu) return marco('Menú', h('div', {}, listaMenu()));
+    if (hoja === 'clave') return marco('Recuperar contraseña', h('p', {}, 'Escribe tu usuario y tu correo institucional en el formulario oficial.'), h('button', { class: 'btn p ancho', type: 'button', onclick: () => { hoja = null; host.remove(); raizHtml.dataset.uax = 'off'; modelo.form.removeAttribute('slot'); document.querySelector('#panel_login')?.append(modelo.form); document.querySelector('#recoverypass')?.click(); activo = false; } }, 'Abrir formulario oficial'));
+    if (modelo.aviso?.length) return marco('Aviso', bloques(modelo.aviso));
+    return null;
+  }
+
+  // ---------- Dibujo ----------
+  let activo = true;
+  function pintar() {
+    if (!activo) return;
+    if (!a.on) { raizHtml.dataset.uax = 'off'; soltarMarco(); if (modelo?.form?.slot) return location.reload(); delete host.dataset.hueco;
+      lienzo.replaceChildren(...(principal ? [h('button', { class: 'volver', type: 'button', onclick: () => UAX.guardar({ on: true }) }, 'Volver a Mi Campus')] : [])); return; }
+    raizHtml.dataset.uax = 'on';
+    ancha = a.modo === 'telefono' ? false : a.modo === 'escritorio' || innerWidth >= 820;
+    const foco = [...sombra.querySelectorAll('input,select,textarea,button')].indexOf(sombra.activeElement), sc = lienzo.firstChild?.scrollTop ?? 0, sm = sombra.querySelector('.medio')?.scrollTop ?? 0, sh = sombra.querySelector('.hoja')?.scrollTop ?? 0;
+    const p = { login: pLogin, vencida: pVencida, campus: pCampus, academico: pAcademico, pagina: pPagina }[modelo.tipo]();
+    const app = h('div', { class: 'app' + (ancha ? ' ancha' : '') + (p.conMarco ? ' hueco' : '') }, p.hijos, verHoja());
+    UAX.vestir(app, a); UAX.vestir(host, a);
+    if (a.modo === 'telefono' && innerWidth > 520 && principal && !p.conMarco) { app.style.width = '430px'; app.style.margin = '0 auto'; lienzo.style.cssText = `position:absolute;inset:0;background:${UAX.TEMAS[a.tema]?.linea}`; } else lienzo.style.cssText = 'position:absolute;inset:0' + (p.conMarco ? ';pointer-events:none' : '');
+    host.toggleAttribute('data-hueco', !!p.conMarco);
+    lienzo.replaceChildren(app);
+    if (p.fija) {
+      const arr = app.querySelector('.arriba').offsetHeight, ab = app.querySelector('.abajo')?.offsetHeight ?? 0, lado = app.querySelector('.lado'), izq = lado ? 280 : 0;
+      if (lado) lado.style.cssText = `top:${arr}px;bottom:0;left:0;width:${izq}px`;
+      p.medio.style.top = arr + 'px'; p.medio.style.bottom = ab + 'px'; p.medio.style.left = izq + 'px';
+      if (p.conMarco) levantar(modelo.marco, arr, izq, innerWidth - izq, innerHeight - arr - ab); else soltarMarco();
+    } else soltarMarco();
+    app.scrollTop = sc; const m = app.querySelector('.medio'); if (m) m.scrollTop = sm; const j = app.querySelector('.hoja'); if (j) j.scrollTop = sh;
+    if (foco >= 0) sombra.querySelectorAll('input,select,textarea,button')[foco]?.focus({ preventScroll: true });
+  }
+  function soltarMarco() { document.querySelectorAll('[data-uax-marco]').forEach((f) => f.removeAttribute('data-uax-marco')); }
+  function levantar(f, t, l, w, al) {
+    if (!f.hasAttribute('data-uax-marco')) { soltarMarco(); f.setAttribute('data-uax-marco', ''); }
+    for (const [k, v] of Object.entries({ t, l, w, h: al })) f.style.setProperty('--uax-' + k, v + 'px');
+  }
+  const huella = (m) => JSON.stringify(m, (k, v) => (v instanceof Element ? (k === 'el' && /^(SELECT|INPUT|TEXTAREA)$/.test(v.tagName) ? [v.value, v.checked, v.disabled, v.options?.length] : k === 'marco' ? v.name + v.id : 0) : k === 'x' ? 0 : v));
+  let espera;
+  function revisar() { clearTimeout(espera); espera = setTimeout(leerYpintar, 60); }
+  function leerYpintar() {
+    if (!activo || modelo?.tipo === 'login') return;
+    const n = UAX.leerPagina(), f = huella(n);
+    if (f === firma && modelo) { modelo = n.menu ? n : modelo; return; }
+    const escribe = sombra.activeElement?.matches('input.ent,textarea.ent');
+    if (escribe && modelo && Date.now() - ultimaTecla < 900) { clearTimeout(espera); espera = setTimeout(leerYpintar, 950); return; }
+    firma = f; modelo = n; if (n.nombre) sessionStorage.setItem(recuerdo, n.nombre); pintar();
+  }
+  let ultimaTecla = 0; host.addEventListener('input', () => { ultimaTecla = Date.now(); });
+
+  try {
+    modelo = UAX.leerPagina();
+    const vacia = modelo.tipo === 'pagina' && !modelo.bloques.length;
+    if (modelo.tipo === 'vencida' && principal && a.on && !document.referrer.includes('/academusoft/') && Date.now() - (+sessionStorage.getItem('uax-paso') || 0) > 60000) {
+      sessionStorage.setItem('uax-paso', Date.now()); entrar(); return; // primera entrada: el aviso no significa nada malo
+    }
+    if (vacia && !document.querySelector('iframe')) { raizHtml.dataset.uax = 'off'; if (!principal) return; }
+    firma = huella(modelo); if (modelo.nombre) sessionStorage.setItem(recuerdo, modelo.nombre);
+    document.body.append(host);
+    if (!vacia) pintar();
+    new MutationObserver((ms) => { if (ms.some((m) => m.target !== host && !host.contains(m.target) && m.attributeName !== 'data-uax-marco' && !(m.target.hasAttribute?.('data-uax-marco')))) { clearTimeout(espera); espera = setTimeout(leerYpintar, 220); } })
+      .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'disabled', 'value', 'src'] });
+  } catch (e) { console.error('[Mi Campus UA]', e); raizHtml.dataset.uax = 'off'; host.remove(); return; }
+
+  addEventListener('resize', () => { if (!sombra.activeElement?.matches('input,textarea')) pintar(); });
+  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
+  UAX.api.storage.onChanged.addListener(async () => { a = await UAX.leer(); ponerVista(); firma = ''; if (modelo.tipo === 'login') pintar(); else { modelo = UAX.leerPagina(); firma = huella(modelo); pintar(); } });
+
+  // ---------- Sesión activa ----------
+  if (principal && modelo.tipo === 'campus') {
+    let uso = Date.now(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { uso = Date.now(); }, true);
+    setInterval(() => { if (a.viva && Date.now() - uso < 3 * 3600e3) fetch('/uniatlantico/hermesoft/vortal/miVortal/ventanas/hms_alert.jsp', { credentials: 'same-origin', cache: 'no-store' }).catch(() => {}); }, 5 * 60e3);
+  }
+})();

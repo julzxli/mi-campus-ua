@@ -1,0 +1,87 @@
+{
+  "manifest_version": 3,
+  "name": "Mi Campus UA (no oficial)",
+  "short_name": "Mi Campus UA",
+  "version": "1.0.0",
+  "description": "Una app bonita y cómoda para el celular sobre el Campus IT de la Universidad del Atlántico. Proyecto estudiantil no oficial.",
+  "icons": {
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Mi Campus UA",
+    "default_popup": "panel.html?popup"
+  },
+  "options_ui": {
+    "page": "panel.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "storage",
+    "cookies"
+  ],
+  "host_permissions": [
+    "https://campusit.uniatlantico.edu.co/*"
+  ],
+  "background": {
+    "service_worker": "bg.js",
+    "scripts": [
+      "bg.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp*"
+      ],
+      "js": [
+        "entrada.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://campusit.uniatlantico.edu.co/uniatlantico/*"
+      ],
+      "js": [
+        "puente.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://campusit.uniatlantico.edu.co/uniatlantico/*"
+      ],
+      "css": [
+        "velo.css"
+      ],
+      "js": [
+        "lib/base.js",
+        "lib/temas.js",
+        "lib/estilos.js",
+        "lib/ajustes.js",
+        "lib/lector.js",
+        "app.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "mi-campus-ua@estudiantes.ext",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
+}
