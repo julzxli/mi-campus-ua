@@ -150,7 +150,13 @@ public class MainActivity extends Activity {
             WebViewCompat.addWebMessageListener(w, "UAXNativo", ORIGEN, (v, m, origen, principal, resp) -> {
                 try {
                     JSONObject o = new JSONObject(m.getData());
-                    if (o.has("listo")) { terminarCarga(); return; }
+                    if (o.has("listo")) {
+                        // La carga se va solo cuando el login ya está dibujado debajo.
+                        if (carga != null) v.postVisualStateCallback(1, new WebView.VisualStateCallback() {
+                            @Override public void onComplete(long id) { terminarCarga(); }
+                        });
+                        return;
+                    }
                     if (o.has("actualizar")) { Actualizador.buscar(this, true); return; }
                     ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putString("color", o.getString("color")).putString("fondo", o.getString("fondo")).apply();
                     pintarFondo(o.getString("color"));

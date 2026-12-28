@@ -228,7 +228,7 @@
     claveVista = clave; hojaAntes = abierta; temaAntes = a.tema;
     lienzo.replaceChildren(app);
     if (vieja) { vieja.classList.add('sale'); vieja.inert = true; app.append(vieja); setTimeout(() => vieja.remove(), 190); }
-    if (principal && modelo.tipo !== 'pagina') UAX.nativo?.({ listo: 1 }); // las páginas de paso no cuentan
+    if (principal && modelo.tipo !== 'pagina') requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => UAX.nativo?.({ listo: 1 }), 120))); // ya dibujada; las páginas de paso no cuentan
     if (p.fija) {
       const arr = app.querySelector('.arriba').offsetHeight, ab = app.querySelector('.abajo')?.offsetHeight ?? 0, lado = app.querySelector('.lado'), izq = lado ? 280 : 0;
       if (lado) lado.style.cssText = `top:${arr}px;bottom:0;left:0;width:${izq}px`;

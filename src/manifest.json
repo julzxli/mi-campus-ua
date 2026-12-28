@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Mi Campus UA (no oficial)",
   "short_name": "Mi Campus UA",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Una app bonita y cómoda para el celular sobre el Campus IT de la Universidad del Atlántico. Proyecto estudiantil no oficial.",
   "icons": {
     "48": "icons/48.png",
