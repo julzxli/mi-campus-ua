@@ -6,6 +6,7 @@
   const esTope = window === top;
   // El ancho de celular lo decide la página superior, aunque sea un marco.
   let a = await UAX.leer();
+  if (UAX.enApp) a.on = true; // en la app no hay vuelta a la página vieja
   const ponerVista = () => {
     if (!esTope || !document.head) return;
     let m = document.querySelector('meta[name=viewport]');
@@ -13,6 +14,8 @@
     m.content = a.on && a.modo !== 'escritorio' ? 'width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover' : 'width=1100';
   };
   ponerVista();
+  // Nada del portal se ve hasta decidir qué es: así no asoma su «Cargando su configuración» mientras llega la página.
+  if (a.on) { raizHtml.dataset.uax = 'espera'; setTimeout(() => { if (raizHtml.dataset.uax === 'espera') raizHtml.dataset.uax = 'off'; }, 30000); }
   if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
   ponerVista();
   if (!document.body || document.body.tagName === 'FRAMESET') { raizHtml.dataset.uax = 'off'; return; }
@@ -197,9 +200,8 @@
       document.head.append(h('style', {}, UAX.CSS_LOGIN));
     }
     return { hijos: [h('div', { class: 'centro' }, UAX.escena(a.tema, h('div', { class: 'arte' }, h('h1', {}, 'Mi Campus UA'), h('p', {}, 'Entra con tu usuario del Campus IT'))),
-      h('div', { class: 'carta caja' }, h('slot', { name: 'login' }), h('button', { class: 'enl', type: 'button', onclick: abrirHoja('clave') }, 'Olvidé mi contraseña'), h('p', { class: 'nota-l' }, `Tu contraseña va directo a la universidad. ${UAX.enApp ? 'Esta app' : 'Esta extensión'} no la guarda y no es oficial.`)),
-      h('div', { class: 'aparte' }, h('button', { class: 'btn q', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia'),
-        UAX.enApp && h('a', { class: 'btn q', href: 'https://www.uniatlantico.edu.co/', target: '_top' }, 'Web de la universidad')))] };
+      h('div', { class: 'carta caja' }, h('slot', { name: 'login' }), h('p', { class: 'nota-l' }, `Tu contraseña va directo a la universidad. ${UAX.enApp ? 'Esta app' : 'Esta extensión'} no la guarda y no es oficial.`)),
+      h('div', { class: 'aparte' }, h('button', { class: 'btn q', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia')))] };
   }
   const ir = (u) => { const l = document.createElement('a'); l.href = u; l.target = '_top'; document.body.append(l); l.click(); };
   const entrar = () => ir(UAX.ENTRAR);
@@ -239,7 +241,6 @@
       const l = modelo.menu.items.filter((i) => i.grupo === abierto);
       return marco(abierto, l.length ? h('div', { class: 'lista' }, l.map((i) => h('button', { class: 'ren', type: 'button', onclick: () => abrir(i) }, icono(ico(i.texto)), h('span', {}, i.texto), flecha()))) : esqueleto());
     }
-    if (hoja === 'clave') return marco('Recuperar contraseña', h('p', {}, 'Escribe tu usuario y tu correo institucional en el formulario oficial.'), h('button', { class: 'btn p ancho', type: 'button', onclick: () => { hoja = null; host.remove(); raizHtml.dataset.uax = 'off'; modelo.form.removeAttribute('slot'); document.querySelector('#panel_login')?.append(modelo.form); document.querySelector('#recoverypass')?.click(); activo = false; } }, 'Abrir formulario oficial'));
     if (modelo.aviso?.length) return marco('Aviso', bloques(modelo.aviso));
     return null;
   }
@@ -312,7 +313,10 @@
     if (modelo.tipo === 'vencida' && principal && a.on && !document.referrer.includes('/academusoft/') && Date.now() - (+sessionStorage.getItem('uax-paso') || 0) > 60000) {
       sessionStorage.setItem('uax-paso', Date.now()); entrar(); return; // primera entrada: el aviso no significa nada malo
     }
-    if (vacia && !document.querySelector('iframe')) { raizHtml.dataset.uax = 'off'; if (!principal) return; }
+    // Ese aviso es una página con solo una imagen: se deja oculta hasta que el portal pase a la siguiente.
+    const hayLetras = () => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) if (n.data.trim() && !/^(SCRIPT|STYLE|NOSCRIPT)$/.test(n.parentNode.tagName)) return true; return false; };
+    const aviso = vacia && (/cargando su configuraci/i.test(document.body.textContent) || (!!document.querySelector('img') && !document.querySelector('a,input,select,textarea,button,iframe,object,embed') && !hayLetras()));
+    if (vacia && !document.querySelector('iframe')) { raizHtml.dataset.uax = aviso ? 'espera' : 'off'; if (!principal) return; }
     if (modelo.tipo === 'otroEquipo' && a.on) {
       UAX.nativo?.({ mensaje: 'Se cerró tu sesión anterior en otro equipo.' });
       document.body.append(host); if (!UAX.enApp) pintar();

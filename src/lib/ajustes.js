@@ -57,7 +57,7 @@
         h('button', { class: 'btn', type: 'button', onclick: () => UAX.nativo({ actualizar: 1 }) }, 'Buscar actualizaciones'))),
       UAX.enApp && UAX.informe && h('section', { class: 'sec' }, h('h2', {}, '¿Algo se ve mal?'), h('div', { class: 'carta sec' }, h('p', { class: 'nota-l' }, 'Copia un informe de esta página y pégalo en un mensaje. Lleva la estructura; tus textos y números van tapados.'),
         h('button', { class: 'btn', type: 'button', onclick: () => UAX.nativo({ copiar: UAX.informe() }) }, 'Copiar informe'))),
-      alternar && h('button', { class: 'btn ancho', type: 'button', onclick: alternar }, icono('ojo'), a.on ? 'Ver la página original' : 'Volver a Mi Campus'),
+      !UAX.enApp && alternar && h('button', { class: 'btn ancho', type: 'button', onclick: alternar }, icono('ojo'), a.on ? 'Ver la página original' : 'Volver a Mi Campus'),
       h('p', { class: 'nota-l', style: 'text-align:center' }, 'Diseño e ingeniería: equipo de Cestia')
     ];
   };

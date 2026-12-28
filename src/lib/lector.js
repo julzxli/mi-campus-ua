@@ -4,7 +4,9 @@
   const { limpio, plano } = UAX;
   const SALTAR = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'LINK', 'META', 'UAX-APP', 'IFRAME', 'FRAME', 'OBJECT', 'MAP', 'SVG', 'svg']);
   const BLOQUE = new Set(['DIV', 'P', 'TABLE', 'TR', 'UL', 'OL', 'LI', 'FORM', 'CENTER', 'SECTION', 'FIELDSET', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BR', 'HR', 'DL', 'DT', 'DD']);
-  const visto = (el) => (el.checkVisibility ? el.checkVisibility() : true);
+  // Los enlaces a la web pública de la universidad no se muestran: la app se queda en el Campus.
+  const afuera = (el) => el.tagName === 'A' && /^(https?:)?\/\/(www\.)?uniatlantico\.edu\.co/i.test(el.getAttribute('href') || '');
+  const visto = (el) => !afuera(el) && (el.checkVisibility ? el.checkVisibility() : true);
 
   // innerText sale vacío en elementos ocultos (y la página original lo está), así que leemos nosotros.
   function leerTexto(raiz) {

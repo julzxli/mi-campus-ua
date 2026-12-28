@@ -1,6 +1,7 @@
 /* Evita el parpadeo de la página vieja. Si algo falla, a los 4 s se muestra sola. */
 @keyframes uax-ver { to { visibility: visible; } }
 html:not([data-uax]) body { visibility: hidden; animation: uax-ver 0s 4s forwards; }
+html[data-uax="espera"] body, html[data-uax="espera"] body * { visibility: hidden !important; }
 html[data-uax="on"], html[data-uax="on"] body { overflow: hidden !important; width: 100% !important; height: 100% !important; margin: 0 !important; background: none !important; }
 html[data-uax="on"] body * { visibility: hidden !important; }
 html[data-uax="on"] body > uax-app, html[data-uax="on"] body > uax-app * { visibility: visible !important; }
