@@ -183,7 +183,7 @@
   }
 
   // ---------- Dibujo ----------
-  let activo = true;
+  let activo = true, claveVista = '', hojaAntes = null, temaAntes = '';
   function pintar() {
     if (!activo) return;
     if (!a.on) { raizHtml.dataset.uax = 'off'; soltarMarco(); if (modelo?.form?.slot) return location.reload(); delete host.dataset.hueco;
@@ -196,7 +196,15 @@
     UAX.vestir(app, a); UAX.vestir(host, a);
     if (a.modo === 'telefono' && innerWidth > 520 && principal && !p.conMarco) { app.style.width = '430px'; app.style.margin = '0 auto'; lienzo.style.cssText = `position:absolute;inset:0;background:${UAX.TEMAS[a.tema]?.linea}`; } else lienzo.style.cssText = 'position:absolute;inset:0' + (p.conMarco ? ';pointer-events:none' : '');
     host.toggleAttribute('data-hueco', !!p.conMarco);
+    // Se anima solo al llegar a una pantalla o abrir un panel, no en cada redibujo.
+    const clave = [modelo.tipo, modelo.titulo, vista, actual].join('|'), abierta = hoja || (modelo.aviso?.length ? 'aviso' : null), vieja = !abierta && hojaAntes && sombra.querySelector('.velo');
+    if (clave !== claveVista) app.classList.add('entra');
+    if (abierta && abierta !== hojaAntes) app.classList.add('abre');
+    if (temaAntes && temaAntes !== a.tema) app.classList.add('cambia');
+    claveVista = clave; hojaAntes = abierta; temaAntes = a.tema;
     lienzo.replaceChildren(app);
+    if (vieja) { vieja.classList.add('sale'); vieja.inert = true; app.append(vieja); setTimeout(() => vieja.remove(), 190); }
+    if (principal) UAX.nativo?.({ listo: 1 });
     if (p.fija) {
       const arr = app.querySelector('.arriba').offsetHeight, ab = app.querySelector('.abajo')?.offsetHeight ?? 0, lado = app.querySelector('.lado'), izq = lado ? 280 : 0;
       if (lado) lado.style.cssText = `top:${arr}px;bottom:0;left:0;width:${izq}px`;

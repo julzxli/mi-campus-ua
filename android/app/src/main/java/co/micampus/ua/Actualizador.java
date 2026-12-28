@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
+import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -27,18 +28,18 @@ import java.security.MessageDigest;
 final class Actualizador {
     private Actualizador() { }
 
-    static void buscar(Activity a) {
+    static void buscar(Activity a, boolean manual) {
         new Thread(() -> {
             try {
-                HttpURLConnection c = abrir("https://api.github.com/repos/" + BuildConfig.REPO + "/releases/latest");
+                HttpURLConnection c = abrir(BuildConfig.VERSIONES);
                 JSONObject r;
                 try (InputStream in = c.getInputStream()) {
                     ByteArrayOutputStream o = new ByteArrayOutputStream();
-                    copiar(in, o, null);
+                    copiar(in, o);
                     r = new JSONObject(o.toString("UTF-8"));
                 }
                 String v = r.getString("tag_name").replaceFirst("^v", "");
-                if (codigo(v) <= BuildConfig.VERSION_CODE) return;
+                if (codigo(v) <= BuildConfig.VERSION_CODE) { if (manual) decir(a, "Ya tienes la última versión."); return; }
                 JSONArray as = r.getJSONArray("assets");
                 for (int i = 0; i < as.length(); i++) {
                     JSONObject x = as.getJSONObject(i);
@@ -48,9 +49,12 @@ final class Actualizador {
                     a.runOnUiThread(() -> ofrecer(a, v, notas, url, huella.substring(7)));
                     return;
                 }
-            } catch (Exception sinRedOSinVersiones) { /* se intenta de nuevo al abrir la app */ }
+                if (manual) decir(a, "La versión nueva aún se está publicando. Inténtalo en unos minutos.");
+            } catch (Exception e) { if (manual) decir(a, "No se pudo consultar si hay versiones nuevas."); }
         }).start();
     }
+
+    private static void decir(Activity a, String t) { a.runOnUiThread(() -> Toast.makeText(a, t, Toast.LENGTH_LONG).show()); }
 
     private static void ofrecer(Activity a, String v, String notas, String url, String huella) {
         if (a.isFinishing() || a.isDestroyed()) return;
@@ -58,16 +62,33 @@ final class Actualizador {
                 .setMessage(notas.length() > 600 ? notas.substring(0, 600) + "…" : notas)
                 .setNegativeButton("Después", null)
                 .setPositiveButton("Actualizar", (d, w) -> {
-                    Toast.makeText(a, "Descargando la actualización…", Toast.LENGTH_LONG).show();
-                    new Thread(() -> instalar(a, url, huella)).start();
+                    ProgressBar barra = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+                    int m = Math.round(24 * a.getResources().getDisplayMetrics().density);
+                    barra.setPadding(m, m, m, m);
+                    barra.setIndeterminate(true);
+                    AlertDialog av = new AlertDialog.Builder(a).setTitle("Descargando la versión " + v).setView(barra).setCancelable(false).show();
+                    new Thread(() -> {
+                        instalar(a, url, huella, barra);
+                        a.runOnUiThread(() -> { if (!a.isDestroyed()) av.dismiss(); });
+                    }).start();
                 }).show();
     }
 
-    private static void instalar(Activity a, String url, String huella) {
+    private static void instalar(Activity a, String url, String huella, ProgressBar barra) {
         File f = new File(a.getCacheDir(), "nueva.apk");
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            try (InputStream in = abrir(url).getInputStream(); OutputStream out = new FileOutputStream(f)) { copiar(in, out, md); }
+            HttpURLConnection c = abrir(url);
+            int total = c.getContentLength();
+            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f)) {
+                byte[] t = new byte[32768];
+                int van = 0;
+                for (int n; (n = in.read(t)) > 0; ) {
+                    out.write(t, 0, n); md.update(t, 0, n); van += n;
+                    int por = total > 0 ? (int) (van * 100L / total) : -1;
+                    if (por >= 0) barra.post(() -> { barra.setIndeterminate(false); barra.setProgress(por, true); });
+                }
+            }
             StringBuilder s = new StringBuilder();
             for (byte b : md.digest()) s.append(String.format("%02x", b));
             if (!s.toString().equalsIgnoreCase(huella)) throw new IOException("la descarga no coincide");
@@ -76,12 +97,13 @@ final class Actualizador {
             p.setAppPackageName(a.getPackageName());
             int id = pi.createSession(p);
             try (PackageInstaller.Session ses = pi.openSession(id)) {
-                try (InputStream in = new FileInputStream(f); OutputStream out = ses.openWrite("app", 0, f.length())) { copiar(in, out, null); ses.fsync(out); }
+                try (InputStream in = new FileInputStream(f); OutputStream out = ses.openWrite("app", 0, f.length())) { copiar(in, out); ses.fsync(out); }
                 int fl = PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                 ses.commit(PendingIntent.getBroadcast(a, id, new Intent(a, Resultado.class), fl).getIntentSender());
             }
         } catch (Exception e) {
-            a.runOnUiThread(() -> Toast.makeText(a, "No se pudo actualizar. Inténtalo más tarde.", Toast.LENGTH_LONG).show());
+            android.util.Log.w("MiCampus", "actualizar", e);
+            decir(a, "No se pudo actualizar. Inténtalo más tarde.");
         } finally { f.delete(); }
     }
 
@@ -108,8 +130,8 @@ final class Actualizador {
         if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
         return c;
     }
-    private static void copiar(InputStream in, OutputStream out, MessageDigest md) throws IOException {
+    private static void copiar(InputStream in, OutputStream out) throws IOException {
         byte[] t = new byte[16384];
-        for (int n; (n = in.read(t)) > 0; ) { out.write(t, 0, n); if (md != null) md.update(t, 0, n); }
+        for (int n; (n = in.read(t)) > 0; ) out.write(t, 0, n);
     }
 }

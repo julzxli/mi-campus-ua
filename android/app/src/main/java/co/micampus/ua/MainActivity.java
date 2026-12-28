@@ -55,12 +55,15 @@ public class MainActivity extends Activity {
     private SharedPreferences ajustes;
     private ValueCallback<Uri[]> esperaArchivo;
     private String interfaz;
+    private float letra = 1;
+    private Carga carga;
+    private View avance;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         ajustes = getSharedPreferences("app", MODE_PRIVATE);
         raiz = new FrameLayout(this);
-        pintarFondo(ajustes.getString("color", "#0b3a78"));
+        raiz.setBackgroundColor(Carga.AZUL);
         raiz.setOnApplyWindowInsetsListener((v, in) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -71,8 +74,19 @@ public class MainActivity extends Activity {
             return in.consumeSystemWindowInsets();
         });
         setContentView(raiz);
-        interfaz = leer("campus.js");
+        // La letra grande del sistema se la pasamos a la interfaz para que cuadros y texto crezcan juntos.
+        letra = Math.max(0.85f, Math.min(2f, getResources().getConfiguration().fontScale));
+        interfaz = "globalThis.__uaxEscala=" + letra + ";\n" + leer("campus.js");
+        interfaz = "globalThis.__uaxVersion='" + BuildConfig.VERSION_NAME + "';\n" + interfaz;
         WebView principal = nuevaVentana();
+        avance = new View(this);
+        avance.setBackgroundColor(Carga.NARANJA);
+        avance.setPivotX(0);
+        avance.setAlpha(0);
+        raiz.addView(avance, new FrameLayout.LayoutParams(-1, Math.round(3 * getResources().getDisplayMetrics().density)));
+        carga = new Carga(this);
+        raiz.addView(carga, new FrameLayout.LayoutParams(-1, -1));
+        raiz.postDelayed(this::terminarCarga, 10_000); // si el portal no responde, se muestra lo que haya
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             Toast.makeText(this, "Actualiza \"Android System WebView\" en Play Store para ver Mi Campus UA.", Toast.LENGTH_LONG).show();
 
@@ -80,7 +94,22 @@ public class MainActivity extends Activity {
         boolean conservar = ajustes.getBoolean("recordar", false) && System.currentTimeMillis() - ajustes.getLong("uso", 0) < DOCE_HORAS;
         if (conservar) principal.loadUrl(INICIO);
         else CookieManager.getInstance().removeAllCookies(x -> principal.loadUrl(INICIO));
-        Actualizador.buscar(this);
+    }
+
+    /** Quita la pantalla de carga y solo entonces busca versiones nuevas. */
+    private void terminarCarga() {
+        Carga c = carga;
+        if (c == null) return;
+        carga = null;
+        pintarFondo(ajustes.getString("color", "#0b3a78"));
+        c.salir(() -> { raiz.removeView(c); Actualizador.buscar(this, false); });
+    }
+
+    private void mostrarAvance(int por) {
+        if (carga != null) return;
+        if (por < 100 && avance.getAlpha() == 0) { avance.animate().cancel(); avance.setScaleX(0); avance.setAlpha(1); }
+        avance.bringToFront();
+        avance.animate().scaleX(por / 100f).alpha(por < 100 ? 1 : 0).setStartDelay(0).setDuration(por < 100 ? 220 : 380).start();
     }
 
     private String leer(String nombre) {
@@ -91,13 +120,21 @@ public class MainActivity extends Activity {
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
     }
 
+    @SuppressWarnings("deprecation")
     private void pintarFondo(String color) {
-        try { raiz.setBackgroundColor(Color.parseColor(color)); } catch (IllegalArgumentException ignorado) { }
+        if (carga != null) return;
+        try {
+            int c = Color.parseColor(color);
+            raiz.setBackgroundColor(c);
+            getWindow().setStatusBarColor(c);
+            getWindow().setNavigationBarColor(c);
+        } catch (IllegalArgumentException ignorado) { }
     }
 
     private WebView nuevaVentana() {
         WebView w = new WebView(this);
         WebSettings s = w.getSettings();
+        s.setTextZoom(100);
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setUseWideViewPort(true);
@@ -113,6 +150,8 @@ public class MainActivity extends Activity {
             WebViewCompat.addWebMessageListener(w, "UAXNativo", ORIGEN, (v, m, origen, principal, resp) -> {
                 try {
                     JSONObject o = new JSONObject(m.getData());
+                    if (o.has("listo")) { terminarCarga(); return; }
+                    if (o.has("actualizar")) { Actualizador.buscar(this, true); return; }
                     ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putString("color", o.getString("color")).apply();
                     pintarFondo(o.getString("color"));
                 } catch (org.json.JSONException ignorado) { }
@@ -124,7 +163,7 @@ public class MainActivity extends Activity {
         w.setWebViewClient(new Cliente());
         w.setWebChromeClient(new Cromo());
         w.setDownloadListener((url, agente, disp, mime, tam) -> descargar(url, agente, disp, mime));
-        raiz.addView(w, new FrameLayout.LayoutParams(-1, -1));
+        raiz.addView(w, ventanas.size(), new FrameLayout.LayoutParams(-1, -1));
         ventanas.push(w);
         return w;
     }
@@ -175,12 +214,16 @@ public class MainActivity extends Activity {
 
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (!r.isForMainFrame()) return;
+            terminarCarga();
             String h = "<meta name=viewport content='width=device-width'><style>body{font:17px/1.5 sans-serif;background:#f3f6fb;color:#14233b;padding:28px}a{display:inline-block;background:#0b3a78;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:bold}</style>"
                     + "<h2>No se pudo abrir la página</h2><p>Revisa tu conexión. Si tienes internet, puede que la página de la universidad esté caída.</p><a href='" + INICIO + "'>Reintentar</a> <p><a href='" + ENTRADA + "'>Ir directo al Campus</a></p>";
             v.loadDataWithBaseURL("https://" + HOST + "/", h.replace("<h2>", "<body><h2>"), "text/html", "UTF-8", null);
         }
 
-        @Override public void onPageStarted(WebView v, String url, Bitmap icono) { CookieManager.getInstance().flush(); }
+        @Override public void onPageStarted(WebView v, String url, Bitmap icono) {
+            v.getSettings().setTextZoom(esCampus(Uri.parse(url)) ? 100 : Math.round(letra * 100));
+            CookieManager.getInstance().flush();
+        }
     }
 
     private class Cromo extends WebChromeClient {
@@ -191,6 +234,7 @@ public class MainActivity extends Activity {
             m.sendToTarget();
             return true;
         }
+        @Override public void onProgressChanged(WebView w, int por) { if (w == ventanas.peek()) mostrarAvance(por); }
         @Override public void onCloseWindow(WebView w) { cerrar(w); }
         @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (esperaArchivo != null) esperaArchivo.onReceiveValue(null);

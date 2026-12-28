@@ -49,7 +49,10 @@
       h('section', { class: 'sec' }, h('h2', {}, 'Sesión'), h('div', { class: 'carta sec' },
         sw('viva', 'Mantener activo el Campus IT', 'Evita el cierre por inactividad mientras el portal está abierto, hasta 3 horas sin usarlo.'),
         sw('recordar', 'Recordar al cerrar el navegador', 'Conserva tu sesión hasta 12 horas si la universidad no la cierra antes. No lo actives en equipos compartidos.'))),
-      alternar && h('button', { class: 'btn ancho', type: 'button', onclick: alternar }, icono('ojo'), a.on ? 'Ver la página original' : 'Volver a Mi Campus')
+      UAX.enApp && h('section', { class: 'sec' }, h('h2', {}, 'Actualizaciones'), h('div', { class: 'carta sec' }, h('p', {}, 'Versión ' + (globalThis.__uaxVersion || '')),
+        h('button', { class: 'btn', type: 'button', onclick: () => UAX.nativo({ actualizar: 1 }) }, 'Buscar actualizaciones'))),
+      alternar && h('button', { class: 'btn ancho', type: 'button', onclick: alternar }, icono('ojo'), a.on ? 'Ver la página original' : 'Volver a Mi Campus'),
+      h('p', { class: 'nota-l', style: 'text-align:center' }, 'Diseño e ingeniería: equipo de Cestia')
     ];
   };
 })();

@@ -23,7 +23,7 @@
     const t = UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua;
     for (const k of ['fondo', 'carta', 'texto', 'suave', 'linea', 'marca', 'sobre', 'acento', 'tinte', 'cab', 'dibujo', 'fuente']) el.style.setProperty('--' + k, t[k]);
     el.style.setProperty('--radio', t.radio + 'px');
-    el.style.setProperty('--letra', 16 * (a.letra || 1) + 'px');
+    el.style.setProperty('--letra', 16 * (a.letra || 1) * (globalThis.__uaxEscala || 1) + 'px');
     el.style.colorScheme = t.oscuro ? 'dark' : 'light';
   };
 })();

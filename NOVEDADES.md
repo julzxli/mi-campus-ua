@@ -1,2 +1,3 @@
-- Entra por el recorrido oficial: web de la universidad, Campus IT y login.
-- Puedes navegar toda la web de la universidad dentro de la app.
+- Pantalla de carga animada y movimiento más cuidado en toda la app.
+- Corrige los cuadros en pantallas angostas, con otras densidades (DPI) y con letra grande.
+- Actualizaciones con barra de progreso y botón "Buscar actualizaciones" en Apariencia.

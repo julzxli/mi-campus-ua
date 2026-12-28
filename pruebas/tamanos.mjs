@@ -1,0 +1,25 @@
+// Mide desbordes en varios anchos y tamaños de letra. Uso: node tamanos.mjs <carpeta con node_modules>
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+const H = process.argv[2], aqui = path.dirname(fileURLToPath(import.meta.url)), pp = createRequire(path.join(H, 'x.js'))('puppeteer-core');
+const D = path.join(H, 'tam'); fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D);
+const guion = fs.readFileSync(path.join(aqui, '../android/app/src/main/assets/campus.js'), 'utf8');
+const srv = http.createServer((q, r) => { const f = path.join(aqui, 'paginas', path.basename(q.url.split('?')[0])); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': f.endsWith('svg') ? 'image/svg+xml' : 'text/html; charset=utf-8' }).end(fs.readFileSync(f)); });
+await new Promise((r) => srv.listen(0, r)); const B = `http://localhost:${srv.address().port}/`;
+const nav = await pp.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+const CASOS = [[280, 653, 3, 1], [320, 568, 2, 1], [320, 640, 1.5, 1.3], [360, 740, 3, 1], [360, 740, 3, 1.5], [393, 851, 2.75, 1], [412, 915, 2.6, 1.3], [480, 960, 2, 1], [600, 960, 1.5, 1], [740, 360, 3, 1], [800, 1280, 1.5, 1], [840, 1200, 2, 1.3], [1024, 768, 1, 1], [360, 800, 3, 2], [280, 653, 3, 1.3], [411, 731, 2.6, .85]];
+const medir = () => { const r = document.querySelector('uax-app')?.shadowRoot, m = []; if (!r) return ['sin app']; if (Math.abs(visualViewport.scale - 1) > .01) m.push('escala ' + visualViewport.scale);
+  const sel = '.mod,.btn,.carta,.fila,.nav button,.item,.ent,.seg button,.tema,.dias button,.saludo,.cab,.kv>div,.par,.bl,.caja';
+  for (const e of r.querySelectorAll(sel)) { const b = e.getBoundingClientRect(); if (!b.width) continue; const n = e.className + ' «' + e.innerText?.slice(0, 22).replace(/\n/g, ' ') + '»';
+    if (b.right > innerWidth + 1 || b.left < -1) m.push('sale: ' + n); if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'visible') m.push('texto desborda: ' + n); if (e.scrollHeight > e.clientHeight + 3 && !e.matches('.ent,.saludo,select')) m.push('alto desborda: ' + n); }
+  return [...new Set(m)].slice(0, 5); };
+let mal = 0; const dormir = (t) => new Promise((r) => setTimeout(r, t));
+await Promise.all([0, 1, 2, 3].map(async (k) => { for (const [i, [w, h, d, l]] of CASOS.entries()) { if (i % 4 !== k) continue;
+  const c = await nav.createBrowserContext(), p = await c.newPage(); await p.setViewport({ width: w, height: h, deviceScaleFactor: d, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument(`globalThis.__uaxPrueba=1;globalThis.__uaxEscala=${l};` + guion);
+  for (const pag of ['campus', 'academico', 'horario', 'matricula', 'notas', 'datos', 'ajustes', 'marcos']) {
+    await p.goto(B + (pag === 'ajustes' ? 'campus' : pag) + '.html'); await dormir(350); let f = p.mainFrame();
+    if (pag === 'ajustes') { await f.evaluate(() => [...document.querySelector('uax-app').shadowRoot.querySelectorAll('button')].find((b) => /Cambiar apariencia/.test(b.innerText)).click()); await dormir(150); }
+    if (pag === 'marcos') f = p.frames().find((x) => x.url().includes('campus.html'));
+    const m = await f.evaluate(medir); if (m.length) { mal++; console.log(`${w}x${h} letra ${l} ${pag}: ${m.join(' | ')}`); }
+    if (['academico', 'horario', 'matricula', 'ajustes'].includes(pag)) await p.screenshot({ path: path.join(D, `${pag}-${w}x${h}-${l}.png`) });
+  } await c.close(); } }));
+await nav.close(); srv.close(); console.log(mal ? mal + ' con problemas' : 'TODO BIEN'); process.exit(mal ? 1 : 0);
