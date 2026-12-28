@@ -1,4 +1,8 @@
-# Mi Campus UA (no oficial)
+# Mi Campus UA
+
+**UA Application by Cestia** · Diseño e ingeniería: equipo de Cestia
+
+> Proyecto estudiantil independiente. No es una app oficial de la Universidad del Atlántico ni está avalada por ella.
 
 App propia para el celular y el computador sobre el Campus IT / Academusoft de la Universidad del Atlántico.
 
