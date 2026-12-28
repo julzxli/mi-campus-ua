@@ -35,6 +35,14 @@
   }
 
   const NOMBRES = [[/imprim|print/, 'Imprimir'], [/excel|xls/, 'Descargar Excel'], [/pdf/, 'Ver PDF'], [/volver|atras|back|regres|flecha/, 'Volver'], [/salir|exit|puerta|logout/, 'Salir'], [/ayuda|help/, 'Ayuda'], [/calend|cal\.gif|fecha/, 'Elegir fecha'], [/busc|search|lupa/, 'Buscar'], [/edit|modif/, 'Editar'], [/elimin|borr|delete/, 'Eliminar'], [/recarg|refres|actualiz/, 'Actualizar'], [/cerrar|close/, 'Cerrar'], [/inicio|home/, 'Inicio']];
+  const SIN_NOMBRE = 'Abrir';
+  const boton = (el, mas) => ({ c: 'boton', el, texto: rotulo(el), ...mas });
+  // "btn_consultar-notas2.gif" → "Consultar notas"
+  function deArchivo(src) {
+    if (/^(data|blob):/.test(src || '')) return '';
+    const t = limpio((src || '').split(/[?#]/)[0].split('/').pop().replace(/\.\w+$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_\-.\d]+/g, ' ').replace(/\b(btn|bt|boton|ico|icono|img|imagen|on|off|over|up|down|small|big|gif|png|new)\b/gi, ' '));
+    return /^[a-záéíóúñ]{4,}( [a-záéíóúñ]{2,}){0,3}$/i.test(t) && /[aeiou]/i.test(t) ? t[0].toUpperCase() + t.slice(1).toLowerCase() : '';
+  }
   function rotulo(el) {
     const t = (txt(el) || limpio(el.value)) || limpio(el.title || el.alt || el.getAttribute('aria-label') || '');
     if (t) return t;
@@ -43,10 +51,11 @@
       const a = limpio(im.alt || im.title); if (a) return a;
       const src = plano((im.getAttribute('src') || '').split('/').pop());
       for (const [re, n] of NOMBRES) if (re.test(src)) return n;
+      const d = deArchivo(im.getAttribute('src')); if (d) return d;
     }
     const cod = plano((el.getAttribute('onclick') || '') + (el.getAttribute('href') || ''));
     for (const [re, n] of NOMBRES) if (re.test(cod)) return n;
-    return 'Abrir';
+    return SIN_NOMBRE;
   }
   const pulsable = (el) => el.tagName === 'BUTTON' || (el.tagName === 'A' && (el.hasAttribute('href') || el.hasAttribute('onclick'))) || el.hasAttribute('onclick') || el.getAttribute('role') === 'button';
 
@@ -57,7 +66,7 @@
       const t = el.type;
       if (t === 'hidden') return null;
       if (t === 'radio' || t === 'checkbox') return { c: 'marca', el };
-      if (t === 'submit' || t === 'button' || t === 'reset' || t === 'image') return { c: 'boton', el, texto: limpio(el.value) && t !== 'image' ? limpio(el.value) : rotulo(el) };
+      if (t === 'submit' || t === 'button' || t === 'reset' || t === 'image') return limpio(el.value) && t !== 'image' ? { c: 'boton', el, texto: limpio(el.value) } : boton(el);
       return { c: 'campo', el };
     }
     return null;
@@ -75,7 +84,7 @@
       const k = control(n);
       if (k) { cortar(); out.push(k); return; }
       if (n.tagName === 'INPUT') return;
-      if (n !== raiz && pulsable(n) && !n.querySelector('input:not([type=hidden]),select,textarea,table')) { cortar(); out.push({ c: 'boton', el: n, texto: rotulo(n), enlace: n.tagName === 'A' }); return; }
+      if (n !== raiz && pulsable(n) && !n.querySelector('input:not([type=hidden]),select,textarea,table')) { cortar(); out.push(boton(n, { enlace: n.tagName === 'A' })); return; }
       if (n.tagName === 'IMG') { imagen(n, () => cortar(), out); return; }
       const b = BLOQUE.has(n.tagName) || n.tagName === 'TD';
       if (b) txt += '\n';
@@ -90,8 +99,8 @@
     if (w < 8 || h < 8 || /trans|blank|spacer|sep|_cab|_cen|_log|fondo|logo|banner/.test(s)) return;
     antes();
     if (/visto|check|chulo|_ok|^ok|aprob/.test(s)) out.push({ c: 'texto', texto: limpio(n.alt || n.title) || 'Sí', bien: true });
-    else if (w >= 60 && h >= 60 && w / h < 3) out.push({ c: 'foto', src: n.src, texto: limpio(n.alt || n.title) });
-    else out.push({ c: 'icono', src: n.src, texto: limpio(n.alt || n.title) });
+    else if (w >= 60 && h >= 60 && w / h > 0.5 && w / h < 1.25) out.push({ c: 'foto', src: n.src, texto: limpio(n.alt || n.title) });
+    else if (limpio(n.alt || n.title) && w / h < 4) out.push({ c: 'icono', src: n.src, texto: limpio(n.alt || n.title) });
   }
   const aTexto = (ps) => ps.filter((p) => p.c === 'texto').map((p) => p.texto).join(' ');
 
@@ -206,19 +215,53 @@
     return { caja, items };
   }
 
-  // Íconos del Campus IT (Académico Estudiante, Inscripción a grados…)
+  // Accesos del Campus IT. El portal los pone como imágenes, a veces con el nombre dibujado y sin texto:
+  // entonces el nombre sale del enlace o del nombre del archivo.
+  const APPS = [[/academicoestudiante|academico_?est/, 'Académico Estudiante'], [/inscripciongrado|segurogrado|grados/, 'Inscripción a grados'], [/evaluacion|encuesta/, 'Evaluación docente'], [/inscripcionlinea|ind_ins_pub/, 'Inscripción en línea'], [/correo|mail/, 'Correo'], [/biblioteca/, 'Biblioteca'], [/moodle|sicvi|aula/, 'Aula virtual']];
+  const PROPIOS = /^(editar|ver mas|salir|ayuda|cerrar|cerrar sesion|personalizar|cambiar (contrasena|clave)|inicio|volver)/;
+  const ACCION = 'a,button,[onclick],[role=button],input[type=image]';
   function leerApps() {
     const apps = [];
-    for (const im of document.querySelectorAll('a img, [onclick] img, img[onclick]')) {
-      const el = im.closest('a,[onclick]'); if (!visto(im) || apps.some((a) => a.el === el)) continue;
+    for (const im of document.querySelectorAll('img,input[type=image]')) {
+      const el = im.closest(ACCION); if (!el || !visto(im) || apps.some((a) => a.el === el) || el.closest('uax-app')) continue;
       const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
-      let texto = txt(el) || limpio(im.alt || im.title);
-      if (!texto) { const td = el.closest('td'), f = td?.parentElement?.nextElementSibling?.cells?.[td.cellIndex]; texto = txt(td) || txt(f); }
-      if (!texto || texto.length > 60 || w < 28 || w > 160 || h < 28 || /^(editar|ver mas|salir|ayuda|cerrar)/.test(plano(texto))) continue;
+      if (w < 28 || w > 220 || h < 28 || h > 220 || w / h > 2.6) continue; // los "Editar" son bajitos y anchos
+      let texto = txt(el) || limpio(im.alt || im.title || el.title);
+      if (!texto) { const td = el.closest('td'), f = td?.parentElement?.nextElementSibling?.cells?.[td.cellIndex], t = txt(td) || (f && !f.querySelector(ACCION) ? txt(f) : ''); if (t.length < 60) texto = t; }
+      if (PROPIOS.test(plano(texto))) continue;
+      const dibujada = !texto || texto.length > 60;
+      if (dibujada) { const cod = plano([el.getAttribute('href'), el.getAttribute('onclick'), el.id, im.getAttribute('src')].join(' ')); texto = (APPS.find(([re]) => re.test(cod)) ?? [0, deArchivo(im.getAttribute('src')) || 'Otro servicio'])[1]; }
       apps.push({ texto, el });
     }
     return apps;
   }
+  function leerAcciones() {
+    const vistos = new Set();
+    return [...document.querySelectorAll(ACCION)].filter(visto).map((el) => ({ el, texto: rotulo(el) })).filter((x) => /^(personalizar|cambiar (contrasena|clave)|ayuda)$/.test(plano(x.texto)) && !vistos.has(x.texto) && vistos.add(x.texto));
+  }
+
+  // Informe técnico para corregir una página: solo estructura. Letras y números del contenido se tapan.
+  UAX.informe = () => {
+    const tapar = (t) => (MODULOS.includes(plano(t)) || /^[\p{L} ]{3,30}:$/u.test(t) ? t : t.replace(/\p{L}/gu, 'x').replace(/\d/g, '9').slice(0, 60));
+    const url = (u) => (u || '').replace(/'[^']*@[^']*'/g, "'x'").replace(/([?&;][\w.-]+=)[^&'"\s]*/g, '$1…').replace(/\d{4,}/g, '9999').slice(0, 160);
+    let out = '';
+    const doc = (d, ruta) => {
+      out += `\n## ${ruta}\n`;
+      (function ir(n, s) {
+        if (out.length > 60000) return;
+        if (n.nodeType === 3) { const t = limpio(n.data); if (t) out += ' '.repeat(s) + '"' + tapar(t) + '"\n'; return; }
+        if (n.nodeType !== 1 || ['SCRIPT', 'STYLE', 'UAX-APP', 'META', 'LINK', 'OPTION'].includes(n.tagName)) return;
+        const at = ['id', 'class', 'type', 'colspan', 'rowspan'].map((k) => n.getAttribute(k) && `${k}=${url(n.getAttribute(k))}`), im = n.tagName === 'IMG' || n.type === 'image';
+        for (const k of ['href', 'onclick', 'src']) if (n.getAttribute(k)) at.push(`${k}=${url(n.getAttribute(k))}`);
+        if (im) at.push(`${n.naturalWidth}x${n.naturalHeight}`, (n.alt || n.title) && 'alt=' + tapar(limpio(n.alt || n.title)));
+        out += ' '.repeat(s) + [n.tagName.toLowerCase(), ...at.filter(Boolean)].join(' ') + (visto(n) ? '' : ' (oculto)') + '\n';
+        n.childNodes.forEach((c) => ir(c, s + 1));
+        if (/^I?FRAME$/.test(n.tagName)) { try { if (n.contentDocument) doc(n.contentDocument, url(n.contentWindow.location.pathname)); } catch { /* otro sitio */ } }
+      })(d.body ?? d.documentElement, 0);
+    };
+    doc(document, location.pathname);
+    return `Mi Campus UA ${globalThis.__uaxVersion || ''} ${innerWidth}x${innerHeight}` + out;
+  };
 
   UAX.leerPagina = () => {
     const ruta = location.pathname, cuerpo = document.body;
@@ -232,12 +275,13 @@
     if (menu) omitir.add(menu.caja);
     const marcos = [...document.querySelectorAll('iframe')].filter((f) => visto(f) && f.offsetWidth > 250 && f.offsetHeight > 80);
     marcos.sort((a, b) => b.offsetWidth * b.offsetHeight - a.offsetWidth * a.offsetHeight);
-    const apps = !menu && /bienvenido/.test(texto) ? leerApps() : [];
+    const campus = !menu && /bienvenido.{0,90}campus (ti|it)\b/.test(texto), apps = !menu && /bienvenido/.test(texto) ? leerApps() : [];
+    const ingreso = (texto.match(/ultimo ingreso\s*:?\s*(\d{1,2}-\d{1,2}-\d{4} \d{1,2}:\d{2})/) || [])[1] || '';
     const dialogo = [...document.querySelectorAll('.ui-dialog,.modal.in,.modal.show,.x-window,[role=dialog]')].filter(visto).pop();
     if (dialogo) omitir.add(dialogo);
     const bloques = []; recorrer(cuerpo, bloques, omitir);
     const aviso = []; if (dialogo) recorrer(dialogo, aviso);
-    return { tipo: menu ? 'academico' : apps.length ? 'campus' : 'pagina', titulo: limpio(document.title), nombre: limpio(nombre), menu, apps, marco: marcos[0], bloques, aviso, salir: buscarSalir() };
+    return { tipo: menu ? 'academico' : campus || apps.length ? 'campus' : 'pagina', titulo: limpio(document.title), nombre: limpio(nombre), menu, apps, ingreso, acciones: campus ? leerAcciones() : [], marco: marcos[0], bloques, aviso, salir: buscarSalir() };
   };
   function buscarSalir() {
     return [...document.querySelectorAll('a,[onclick],input[type=image]')].find((e) => visto(e) && !e.closest('uax-app') && /^(salir|cerrar sesion|salir de la aplicacion)$/.test(plano(rotulo(e))));

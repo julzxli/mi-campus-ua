@@ -35,7 +35,7 @@
     const el = p.el;
     if (p.c === 'texto') return h('span', { class: 'tx' + (p.bien ? ' bien' : '') }, p.texto);
     if (p.c === 'foto') return h('img', { class: 'ft', src: p.src, alt: p.texto });
-    if (p.c === 'icono') return h('img', { class: 'ic', src: p.src, alt: p.texto, title: p.texto });
+    if (p.c === 'icono') return h('span', { class: 'tx' }, p.texto);
     if (p.c === 'boton') {
       const t = plano(p.texto), fuerte = el.type === 'submit' || /^(continuar|consultar|ingresar|aceptar|registrar|agregar|matricular|guardar|enviar|buscar)/.test(t);
       return h('button', { type: 'button', disabled: el.disabled, class: /^(salir|cancelar materia|eliminar)/.test(t) ? 'btn x' : fuerte ? 'btn p' : p.enlace && p.texto.length > 26 ? 'enl' : 'btn', onclick: () => pulsar(el) }, p.texto);
@@ -151,7 +151,7 @@
   const nombre = () => a.apodo || (modelo.nombre || sessionStorage.getItem(recuerdo) || '').toLowerCase().split(' ').slice(0, 1).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join('');
   const abrirHoja = (n) => () => { hoja = n; pintar(); };
   const foto = () => UAX.avatar({ ...a, nombre: nombre() }, '', { type: 'button', 'aria-label': 'Apariencia y foto', onclick: abrirHoja('ajustes') });
-  const saludo = (t) => h('div', { class: 'saludo' }, UAX.avatar({ ...a, nombre: nombre() }, 'gr', { type: 'button', 'aria-label': 'Apariencia y foto', onclick: abrirHoja('ajustes') }), h('div', {}, h('h1', {}, nombre() ? `Hola, ${nombre()}` : 'Hola'), h('p', {}, t)));
+  const saludo = (t) => UAX.escena(a.tema, h('div', { class: 'saludo' }, UAX.avatar({ ...a, nombre: nombre() }, 'gr', { type: 'button', 'aria-label': 'Apariencia y foto', onclick: abrirHoja('ajustes') }), h('div', {}, h('h1', {}, nombre() ? `Hola, ${nombre()}` : 'Hola'), h('p', {}, t))));
   const salir = () => modelo.salir && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Cerrar sesión', onclick: () => pulsar(modelo.salir) }, icono('salir'));
   const listaMenu = () => modelo.menu.items.map((i) => h('button', { class: 'item' + (i.grupo ? ' hijo' : ''), type: 'button', 'aria-current': actual === i.texto && vista === 'pagina' ? 'page' : null, onclick: () => abrir(i) }, icono(ico(i.texto)), i.texto));
   const cabecera = (t, atras) => h('div', { class: 'cab' }, atras && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Volver al inicio', onclick: atras }, icono('atras')), h('div', { class: 't' }, h('b', {}, t)), atras ? foto() : salir());
@@ -182,17 +182,20 @@
       host.append(f);
       document.head.append(h('style', {}, UAX.CSS_LOGIN));
     }
-    return { hijos: [h('div', { class: 'centro' }, h('div', { class: 'arte' }, h('h1', {}, 'Mi Campus UA'), h('p', {}, 'Entra con tu usuario del Campus IT')),
+    return { hijos: [h('div', { class: 'centro' }, UAX.escena(a.tema, h('div', { class: 'arte' }, h('h1', {}, 'Mi Campus UA'), h('p', {}, 'Entra con tu usuario del Campus IT'))),
       h('div', { class: 'carta caja' }, h('slot', { name: 'login' }), h('button', { class: 'enl', type: 'button', onclick: abrirHoja('clave') }, 'Olvidé mi contraseña'), h('p', { class: 'nota-l' }, `Tu contraseña va directo a la universidad. ${UAX.enApp ? 'Esta app' : 'Esta extensión'} no la guarda y no es oficial.`)),
       h('div', { class: 'aparte' }, h('button', { class: 'btn q', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia'),
         UAX.enApp && h('a', { class: 'btn q', href: 'https://www.uniatlantico.edu.co/', target: '_top' }, 'Web de la universidad')))] };
   }
-  const entrar = () => { const l = document.createElement('a'); l.href = UAX.ENTRAR; l.target = '_top'; document.body.append(l); l.click(); };
+  const ir = (u) => { const l = document.createElement('a'); l.href = u; l.target = '_top'; document.body.append(l); l.click(); };
+  const entrar = () => ir(UAX.ENTRAR);
   function pVencida() {
-    return { hijos: [h('div', { class: 'centro' }, h('div', { class: 'arte' }, h('h1', {}, 'Tu sesión terminó')), h('div', { class: 'carta caja' }, h('p', {}, 'La universidad cerró la sesión. No hiciste nada malo: pasa cuando dejas el portal quieto un rato.'), h('button', { class: 'btn p ancho', type: 'button', onclick: entrar }, 'Entrar de nuevo')))] };
+    return { hijos: [h('div', { class: 'centro' }, UAX.escena(a.tema, h('div', { class: 'arte' }, h('h1', {}, 'Tu sesión terminó'))), h('div', { class: 'carta caja' }, h('p', {}, 'La universidad cerró la sesión. No hiciste nada malo: pasa cuando dejas el portal quieto un rato.'), h('button', { class: 'btn p ancho', type: 'button', onclick: entrar }, 'Entrar de nuevo')))] };
   }
   function pCampus() {
-    return { hijos: [saludo('Bienvenido a tu campus'), h('div', { class: 'cuerpo' }, h('section', { class: 'sec' }, h('h2', {}, 'Entrar a'), h('div', { class: 'puertas' }, modelo.apps.map((p) => h('button', { class: 'puerta', type: 'button', onclick: () => pulsar(p.el) }, icono(ico(p.texto)), h('span', {}, p.texto), flecha())))),
+    return { hijos: [saludo(modelo.ingreso ? `Último ingreso: ${modelo.ingreso.replace(/-/g, '/').replace(' ', ', ')}` : 'Bienvenido a tu campus'), h('div', { class: 'cuerpo' }, h('section', { class: 'sec' }, h('h2', {}, 'Entrar a'), h('div', { class: 'puertas' }, modelo.apps.length ? modelo.apps.map((p) => h('button', { class: 'puerta', type: 'button', onclick: () => pulsar(p.el) }, icono(ico(p.texto)), h('span', {}, p.texto), flecha()))
+        : h('button', { class: 'puerta', type: 'button', onclick: () => ir('/uniatlantico/academusoft/academicoEstudiante/inicioSeguro.jsp') }, icono('libro'), h('span', {}, 'Académico Estudiante'), flecha()))),
+      modelo.acciones?.length > 0 && h('section', { class: 'sec' }, h('h2', {}, 'Tu cuenta'), h('div', { class: 'lista' }, modelo.acciones.map((x) => h('button', { class: 'ren', type: 'button', onclick: () => pulsar(x.el) }, icono({ a: 'alerta', c: 'editar', p: 'menu' }[plano(x.texto)[0]]), h('span', {}, x.texto), flecha())))),
       h('div', { class: 'ps' }, h('button', { class: 'btn', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia'), modelo.salir && h('button', { class: 'btn x', type: 'button', onclick: () => pulsar(modelo.salir) }, 'Cerrar sesión')))] };
   }
   function pPagina() { return { hijos: [principal && cabecera(modelo.titulo || 'Mi Campus UA'), h('div', { class: 'cuerpo' }, bloques(modelo.bloques))] }; }

@@ -157,6 +157,11 @@ public class MainActivity extends Activity {
                         });
                         return;
                     }
+                    if (o.has("copiar")) {
+                        getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Informe", o.getString("copiar")));
+                        Toast.makeText(this, "Informe copiado. Pégalo en un mensaje.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     if (o.has("actualizar")) { Actualizador.buscar(this, true); return; }
                     ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putString("color", o.getString("color")).putString("fondo", o.getString("fondo")).apply();
                     pintarFondo(o.getString("color"));

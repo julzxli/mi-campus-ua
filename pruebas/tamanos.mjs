@@ -13,13 +13,31 @@ const medir = () => { const r = document.querySelector('uax-app')?.shadowRoot, m
     if (b.right > innerWidth + 1 || b.left < -1) m.push('sale: ' + n); if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'visible') m.push('texto desborda: ' + n); if (e.scrollHeight > e.clientHeight + 3 && !e.matches('.ent,.saludo,select')) m.push('alto desborda: ' + n); }
   return [...new Set(m)].slice(0, 5); };
 let mal = 0; const dormir = (t) => new Promise((r) => setTimeout(r, t));
+{ // Inicio real: servicios con nombre, nada de "Abrir"
+  const p = await nav.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument('globalThis.__uaxPrueba=1;globalThis.UAXNativo={postMessage(m){(globalThis.__m??=[]).push(m)}};' + guion);
+  await p.goto(B + 'campus-real.html'); await dormir(900); await p.screenshot({ path: path.join(D, 'real.png') });
+  const r = await p.evaluate(async () => { const s = document.querySelector('uax-app').shadowRoot, t = s.querySelector('.app').innerText, b = [...s.querySelectorAll('.puerta')]; b[0]?.click(); await new Promise((r) => setTimeout(r, 200)); return { t, n: b.length, abrio: document.body.dataset.abrio || '', inf: globalThis.__m?.some((m) => m.includes('listo')) }; });
+  const bien = r.n === 3 && !/Abrir/.test(r.t) && /Académico Estudiante/.test(r.t) && /Inscripción a grados/.test(r.t) && /Hola, Luisa/.test(r.t) && /Cambiar Contraseña/.test(r.t) && /academicoEstudiante/.test(r.abrio) && r.inf;
+  if (!bien) { mal++; console.log('MAL inicio real', r); } else console.log('OK inicio real'); 
+  await p.goto(B + 'academico.html');
+  for (const tema of ['ua', 'rosa', 'osito', 'noche', 'caribe', 'lavanda']) {
+    await p.evaluate((x) => localStorage.setItem('mi-campus:tema', JSON.stringify(x)), tema); await p.goto(B + 'academico.html'); await dormir(950); await p.screenshot({ path: path.join(D, 'tema-' + tema + '.png'), clip: { x: 0, y: 0, width: 390, height: 420 } });
+    await p.mouse.click(200, 90); await dormir(60);
+    // Se lee antes de capturar (las chispas duran menos de 1 s) y se congela a mitad para la foto.
+    const e = await p.evaluate(() => { const s = document.querySelector('uax-app').shadowRoot, r = { toca: !!s.querySelector('.escena.toca'), chispas: s.querySelectorAll('.chispa').length, reduce: matchMedia('(prefers-reduced-motion:reduce)').matches }; s.querySelectorAll('.escena.toca *,.chispa').forEach((x) => x.getAnimations().forEach((a) => { a.pause(); a.currentTime = 380; })); return r; });
+    await p.screenshot({ path: path.join(D, 'toque-' + tema + '.png'), captureBeyondViewport: false });
+    if (!e.toca || e.chispas !== 10) { mal++; console.log('MAL toque', tema, e); }
+  }
+  await p.evaluate(() => [...document.querySelector('uax-app').shadowRoot.querySelectorAll('.foto')][0].click()); await dormir(700); await p.screenshot({ path: path.join(D, 'selector.png') });
+  await p.close();
+}
 await Promise.all([0, 1, 2, 3].map(async (k) => { for (const [i, [w, h, d, l]] of CASOS.entries()) { if (i % 4 !== k) continue;
   const c = await nav.createBrowserContext(), p = await c.newPage(); await p.setViewport({ width: w, height: h, deviceScaleFactor: d, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument(`globalThis.__uaxPrueba=1;globalThis.__uaxEscala=${l};` + guion);
-  for (const pag of ['campus', 'academico', 'horario', 'matricula', 'notas', 'datos', 'ajustes', 'marcos']) {
+  for (const pag of ['campus', 'campus-real', 'academico', 'horario', 'matricula', 'notas', 'datos', 'ajustes', 'marcos']) {
     await p.goto(B + (pag === 'ajustes' ? 'campus' : pag) + '.html'); await dormir(350); let f = p.mainFrame();
     if (pag === 'ajustes') { await f.evaluate(() => [...document.querySelector('uax-app').shadowRoot.querySelectorAll('button')].find((b) => /Cambiar apariencia/.test(b.innerText)).click()); await dormir(150); }
     if (pag === 'marcos') f = p.frames().find((x) => x.url().includes('campus.html'));
     const m = await f.evaluate(medir); if (m.length) { mal++; console.log(`${w}x${h} letra ${l} ${pag}: ${m.join(' | ')}`); }
-    if (['academico', 'horario', 'matricula', 'notas', 'ajustes'].includes(pag)) await p.screenshot({ path: path.join(D, `${pag}-${w}x${h}-${l}.png`) });
+    if (['campus-real', 'academico', 'horario', 'matricula', 'notas', 'ajustes'].includes(pag)) await p.screenshot({ path: path.join(D, `${pag}-${w}x${h}-${l}.png`) });
   } await c.close(); } }));
 await nav.close(); srv.close(); console.log(mal ? mal + ' con problemas' : 'TODO BIEN'); process.exit(mal ? 1 : 0);

@@ -13,6 +13,7 @@ const velo = document.createElement('style'); velo.textContent = {json.dumps(t('
 {(R / 'android/puente-app.js').read_text('utf-8')}
 {base}
 {t('lib/temas.js')}
+{t('lib/escenas.js')}
 {t('lib/estilos.js')}
 {t('lib/ajustes.js')}
 {t('lib/lector.js')}

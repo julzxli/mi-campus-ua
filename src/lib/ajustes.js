@@ -41,7 +41,7 @@
     verFoto();
     return [
       h('section', { class: 'sec' }, h('h2', {}, 'Tema'), h('div', { class: 'temas' }, Object.entries(UAX.TEMAS).map(([id, t]) => {
-        const i = h('i'); i.style.backgroundColor = t.cab; i.style.backgroundImage = t.dibujo;
+        const i = h('i'); i.style.background = `linear-gradient(${t.cab},${t.cab2})`; i.append(UAX.miniatura(id));
         return h('button', { class: 'tema', type: 'button', 'aria-pressed': String(a.tema === id), onclick: () => guardar({ tema: id }) }, i, t.nombre);
       }))),
       h('section', { class: 'sec' }, h('h2', {}, 'Tu foto'), foto),
@@ -51,6 +51,8 @@
         sw('recordar', 'Recordar al cerrar el navegador', 'Conserva tu sesión hasta 12 horas si la universidad no la cierra antes. No lo actives en equipos compartidos.'))),
       UAX.enApp && h('section', { class: 'sec' }, h('h2', {}, 'Actualizaciones'), h('div', { class: 'carta sec' }, h('p', {}, 'Versión ' + (globalThis.__uaxVersion || '')),
         h('button', { class: 'btn', type: 'button', onclick: () => UAX.nativo({ actualizar: 1 }) }, 'Buscar actualizaciones'))),
+      UAX.enApp && UAX.informe && h('section', { class: 'sec' }, h('h2', {}, '¿Algo se ve mal?'), h('div', { class: 'carta sec' }, h('p', { class: 'nota-l' }, 'Copia un informe de esta página y pégalo en un mensaje. Lleva la estructura; tus textos y números van tapados.'),
+        h('button', { class: 'btn', type: 'button', onclick: () => UAX.nativo({ copiar: UAX.informe() }) }, 'Copiar informe'))),
       alternar && h('button', { class: 'btn ancho', type: 'button', onclick: alternar }, icono('ojo'), a.on ? 'Ver la página original' : 'Volver a Mi Campus'),
       h('p', { class: 'nota-l', style: 'text-align:center' }, 'Diseño e ingeniería: equipo de Cestia')
     ];

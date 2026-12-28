@@ -1,1 +1,3 @@
-- La pantalla de carga pasa al login sin quedarse pálida.
+- Encabezados nuevos para los seis temas: escenas animadas que se mueven al inclinar el celular y reaccionan cuando las tocas.
+- El inicio del Campus muestra tus servicios con texto, sin las imágenes del portal ni botones "Abrir".
+- Botón "Copiar informe" en Apariencia, por si otra página se ve mal.
