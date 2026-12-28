@@ -7,11 +7,11 @@ App propia para el celular y el computador sobre el Campus IT / Academusoft de l
 2. Ábrelo y permite instalar apps desde ese origen cuando Android lo pida. Requiere Android 10 o superior.
 3. Al abrirse, la app busca versiones nuevas aquí y ofrece instalarlas.
 
-La app solo navega en `campusit.uniatlantico.edu.co`; los demás enlaces se abren en tu navegador.
+La app entra por la web oficial y navega en `uniatlantico.edu.co` y sus subdominios. Los sitios ajenos a la universidad se abren en tu navegador.
 
 ### Publicar una actualización
 1. Sube el número de `version` en `src/manifest.json` y escribe los cambios en `NOVEDADES.md`.
-2. Guarda los cambios y crea la etiqueta: `git tag v1.0.1` y `git push origin main v1.0.1`.
+2. Guarda los cambios y crea la etiqueta: `git tag v1.0.2` y `git push origin main v1.0.2`.
 3. GitHub compila, firma y publica el APK.
 
 La clave de firma no está en el repositorio. Si se pierde, los celulares no aceptarán más actualizaciones.
@@ -27,7 +27,7 @@ Chrome para Android no admite extensiones. En el celular usa Firefox.
 Solo Mozilla puede firmar, y lo hace desde tu cuenta.
 1. Entra a https://addons.mozilla.org/developers/ y crea o abre tu cuenta.
 2. Elige **Submit a New Add-on** y luego **On this site** (publicarla en la tienda).
-3. Sube `dist/mi-campus-ua-firefox-1.0.0.zip` y marca **Firefox** y **Firefox for Android**.
+3. Sube `dist/mi-campus-ua-firefox-1.0.1.zip` y marca **Firefox** y **Firefox for Android**.
 4. Si preguntan por código minificado o generado, responde **No**.
 5. Usa los textos de abajo y envía. Mozilla puede revisarla antes o después de publicarla.
 6. En el celular, abre la página de la extensión en Firefox y pulsa **Agregar**.

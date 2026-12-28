@@ -1,7 +1,7 @@
 name: Compilar app
 on:
   push: { branches: [main], tags: ['v*'] }
-permissions: { contents: write }
+permissions: { contents: read }
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -26,13 +26,7 @@ jobs:
           "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "dist/mi-campus-ua-$V.apk"
           rm "$RUNNER_TEMP/firma.p12"; echo "V=$V" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: dist/*.apk }
-      - name: Publicar versión
-        if: startsWith(github.ref, 'refs/tags/v')
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          test "$GITHUB_REF_NAME" = "v$V"
-          gh release create "$GITHUB_REF_NAME" dist/*.apk dist/*.zip --title "Mi Campus UA $V" --notes-file NOVEDADES.md
+        with: { name: apk, path: 'dist/mi-campus-ua-*.*' }
   android:
     needs: apk
     runs-on: ubuntu-latest
@@ -47,3 +41,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pantallas, path: pantallas }
+  publicar:
+    needs: [apk, android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: dist }
+      - name: Publicar en Releases
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          test -f "dist/mi-campus-ua-$V.apk"
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Mi Campus UA $V" --notes-file NOVEDADES.md

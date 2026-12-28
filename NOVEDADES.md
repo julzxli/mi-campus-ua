@@ -1,1 +1,2 @@
-- Primera versión: horario por día, notas en tarjetas, seis temas, foto de perfil y actualizaciones automáticas.
+- Entra por el recorrido oficial: web de la universidad, Campus IT y login.
+- Puedes navegar toda la web de la universidad dentro de la app.

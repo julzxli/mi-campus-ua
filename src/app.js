@@ -160,6 +160,7 @@
     }
     return { hijos: [h('div', { class: 'centro' }, h('div', { class: 'arte' }, h('h1', {}, 'Mi Campus UA'), h('p', {}, 'Entra con tu usuario del Campus IT')),
       h('div', { class: 'carta caja' }, h('slot', { name: 'login' }), h('button', { class: 'enl', type: 'button', onclick: abrirHoja('clave') }, 'Olvidé mi contraseña'), h('button', { class: 'btn ancho', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia'),
+        UAX.enApp && h('a', { class: 'btn ancho', href: 'https://www.uniatlantico.edu.co/', target: '_top', style: 'text-decoration:none' }, 'Web de la universidad'),
         h('p', { class: 'nota-l' }, 'App estudiantil no oficial. Tu contraseña va directo a la universidad; esta extensión no la guarda.')))] };
   }
   const entrar = () => { const l = document.createElement('a'); l.href = UAX.ENTRAR; l.target = '_top'; document.body.append(l); l.click(); };

@@ -2,8 +2,8 @@
 import json, pathlib
 R = pathlib.Path(__file__).parent.parent; S = R / 'src'
 t = lambda p: (S / p).read_text('utf-8')
-base = t('lib/base.js').replace('UAX.api = globalThis.browser ?? globalThis.chrome;', 'UAX.api = UAX_API;').replace('var UAX = globalThis.UAX = {};', 'const UAX = {};')
-assert 'UAX_API' in base and 'const UAX = {}' in base
+base = t('lib/base.js').replace('UAX.api = globalThis.browser ?? globalThis.chrome;', 'UAX.api = UAX_API;').replace('var UAX = globalThis.UAX = {};', 'const UAX = { enApp: true };').replace("ENTRAR = 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp'", "ENTRAR = 'https://www.uniatlantico.edu.co/#mi-campus'")
+assert 'UAX_API' in base and 'enApp' in base and '#mi-campus' in base
 js = f"""(() => {{
 if (location.hostname !== 'campusit.uniatlantico.edu.co' && !globalThis.__uaxPrueba) return;
 if (/\\/vortal\\/login\\.jsp$/.test(location.pathname)) {{ {t('entrada.js')} }}

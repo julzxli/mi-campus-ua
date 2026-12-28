@@ -37,10 +37,15 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.Set;
 
-/** Un navegador que solo abre el Campus de la Universidad del Atlántico, con la interfaz de Mi Campus UA. */
+/** Un navegador para la Universidad del Atlántico: su web completa y el Campus IT con la interfaz de Mi Campus UA. */
 public class MainActivity extends Activity {
     static final String HOST = "campusit.uniatlantico.edu.co";
     static final String ENTRADA = "https://" + HOST + "/uniatlantico/hermesoft/vortal/login.jsp";
+    static final String DOMINIO = "uniatlantico.edu.co";
+    static final String WEB = "https://www." + DOMINIO + "/";
+    /** Recorrido oficial: se entra por la web de la universidad y desde ella al Campus IT. */
+    static final String INICIO = WEB + "#mi-campus";
+    static final String PASO = "if (window === top && location.hash === '#mi-campus') location.replace('" + ENTRADA + "');";
     static final Set<String> ORIGEN = Collections.singleton("https://" + HOST);
     private static final int ARCHIVO = 7;
     private static final long DOCE_HORAS = 12 * 3600_000L;
@@ -73,8 +78,8 @@ public class MainActivity extends Activity {
 
         // Sin "recordar", cada arranque empieza limpio; con él, la sesión dura hasta 12 horas.
         boolean conservar = ajustes.getBoolean("recordar", false) && System.currentTimeMillis() - ajustes.getLong("uso", 0) < DOCE_HORAS;
-        if (conservar) principal.loadUrl(ENTRADA);
-        else CookieManager.getInstance().removeAllCookies(x -> principal.loadUrl(ENTRADA));
+        if (conservar) principal.loadUrl(INICIO);
+        else CookieManager.getInstance().removeAllCookies(x -> principal.loadUrl(INICIO));
         Actualizador.buscar(this);
     }
 
@@ -112,8 +117,10 @@ public class MainActivity extends Activity {
                     pintarFondo(o.getString("color"));
                 } catch (org.json.JSONException ignorado) { }
             });
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(w, interfaz, ORIGEN);
+            WebViewCompat.addDocumentStartJavaScript(w, PASO, Collections.singleton("https://www." + DOMINIO));
+        }
         w.setWebViewClient(new Cliente());
         w.setWebChromeClient(new Cromo());
         w.setDownloadListener((url, agente, disp, mime, tam) -> descargar(url, agente, disp, mime));
@@ -144,13 +151,19 @@ public class MainActivity extends Activity {
 
     private boolean esCampus(Uri u) { return "https".equals(u.getScheme()) && HOST.equalsIgnoreCase(u.getHost()); }
 
+    /** Cualquier página segura de la universidad: uniatlantico.edu.co y sus subdominios. */
+    private static boolean esDeLaU(Uri u) {
+        String h = String.valueOf(u.getHost()).toLowerCase(java.util.Locale.ROOT);
+        return "https".equals(u.getScheme()) && (h.equals(DOMINIO) || h.endsWith("." + DOMINIO));
+    }
+
     private class Cliente extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
-            if (esCampus(u) || !r.isForMainFrame()) return false;
-            if ("http".equals(u.getScheme()) && HOST.equalsIgnoreCase(u.getHost())) { v.loadUrl(u.buildUpon().scheme("https").build().toString()); return true; }
+            if (esDeLaU(u) || !r.isForMainFrame()) return false;
+            if (u.getPort() == -1 && "http".equals(u.getScheme()) && esDeLaU(u.buildUpon().scheme("https").build())) { v.loadUrl(u.buildUpon().scheme("https").build().toString()); return true; }
             if ("about".equals(u.getScheme())) return false;
-            // Todo lo que no es el Campus se abre en el navegador normal, donde se ve la dirección.
+            // Lo que no es de la universidad se abre en el navegador normal, donde se ve la dirección.
             String esquema = String.valueOf(u.getScheme());
             if (esquema.equals("https") || esquema.equals("http") || esquema.equals("mailto") || esquema.equals("tel")) {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); }
@@ -163,7 +176,7 @@ public class MainActivity extends Activity {
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (!r.isForMainFrame()) return;
             String h = "<meta name=viewport content='width=device-width'><style>body{font:17px/1.5 sans-serif;background:#f3f6fb;color:#14233b;padding:28px}a{display:inline-block;background:#0b3a78;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:bold}</style>"
-                    + "<h2>No se pudo abrir el Campus</h2><p>Revisa tu conexión. Si tienes internet, puede que el portal de la universidad esté caído.</p><a href='" + ENTRADA + "'>Reintentar</a>";
+                    + "<h2>No se pudo abrir la página</h2><p>Revisa tu conexión. Si tienes internet, puede que la página de la universidad esté caída.</p><a href='" + INICIO + "'>Reintentar</a> <p><a href='" + ENTRADA + "'>Ir directo al Campus</a></p>";
             v.loadDataWithBaseURL("https://" + HOST + "/", h.replace("<h2>", "<body><h2>"), "text/html", "UTF-8", null);
         }
 
@@ -198,7 +211,8 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         WebView w = ventanas.peek();
         if (ventanas.size() > 1) cerrar(w);
-        else moveTaskToBack(true); // No retroceder: el portal cierra la sesión si se vuelve atrás.
+        else if (w != null && w.canGoBack() && w.getUrl() != null && !esCampus(Uri.parse(w.getUrl()))) w.goBack();
+        else moveTaskToBack(true); // En el Campus no retroceder: el portal cierra la sesión si se vuelve atrás.
     }
 
     @Override protected void onPause() {

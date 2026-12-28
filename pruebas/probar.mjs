@@ -22,14 +22,16 @@ try {
   const cel = () => p.setViewport({ width: 390, height: 844, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true });
   const foto = (n) => p.screenshot({ path: path.join(fotos, n + '.png') });
   if (real) {
-    await cel(); await p.goto('https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp', { waitUntil: 'load', timeout: 25000 }).catch((e) => console.log('  nav:', e.message));
+    await cel(); if (app) await p.evaluateOnNewDocument("if (window === top && location.hostname === 'www.uniatlantico.edu.co' && location.hash === '#mi-campus') location.replace('https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp')");
+    const ruta = []; p.on('response', (r) => { if (r.request().isNavigationRequest() && r.frame() === p.mainFrame()) ruta.push(r.status() + ' ' + new URL(r.url()).hostname + new URL(r.url()).pathname); }); setTimeout(() => console.log('  ruta:', ruta.join(' > ')), 9000);
+    await p.goto(app ? 'https://www.uniatlantico.edu.co/#mi-campus' : 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp', { waitUntil: 'load', timeout: 25000 }).catch((e) => console.log('  nav:', e.message));
     let f; for (let i = 0; i < 40 && !f; i++) { await dormir(300); f = p.frames().find((x) => x.url().includes('logueo.jsp')); }
     console.log('  llegó a:', p.url().replace(/\?.*/, '')); ok('entra directo al login desde un favorito', !!f); if (f) { await dormir(1500);
       ok('login propio visible', (await txt(f)).includes('Mi Campus UA'), await txt(f)); ok('campos reales dentro de la app', await f.evaluate('!!document.querySelector("uax-app form.val-login #password")'));
       const an = await f.evaluate('innerWidth'); ok('ancho de celular', an <= 430, an);
       await f.evaluate('document.querySelector("#login-submit").click()'); await dormir(400); ok('validación original funciona (vacío)', await f.evaluate('document.querySelectorAll("uax-app .error-login").length>0'));
       await foto('real-login-error'); }
-    if (app) throw 'fin'; const q = await nav.newPage(); await q.setViewport({ width: 390, height: 844, isMobile: true }); await q.goto('https://campusit.uniatlantico.edu.co/uniatlantico/academusoft/academicoEstudiante/inicioSeguro.jsp', { waitUntil: 'load' }).catch(() => {}); await dormir(4000); console.log('  desde Académico sin sesión:', q.url().replace(/\?.*/, ''), (await txt(q.mainFrame())).slice(0, 80));
+    if (app) { ok('botón a la web de la universidad', !!f && (await txt(f)).includes('Web de la universidad')); await dormir(3000); throw 'fin'; } const q = await nav.newPage(); await q.setViewport({ width: 390, height: 844, isMobile: true }); await q.goto('https://campusit.uniatlantico.edu.co/uniatlantico/academusoft/academicoEstudiante/inicioSeguro.jsp', { waitUntil: 'load' }).catch(() => {}); await dormir(4000); console.log('  desde Académico sin sesión:', q.url().replace(/\?.*/, ''), (await txt(q.mainFrame())).slice(0, 80));
   } else {
     await cel(); await p.goto(B + 'marcos.html'); await dormir(900); let f = p.frames().find((x) => x.url().includes('campus.html'));
     let t = await txt(f); ok('campus dentro de frameset', t.includes('Hola, Luisa') && t.includes('Académico Estudiante') && t.includes('Inscripción a grados'), t); await foto('campus');
