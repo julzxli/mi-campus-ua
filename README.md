@@ -1,54 +1,108 @@
-# Mi Campus UA
+![Mi Campus UA: horario, inicio y notas en tres celulares](docs/portada.png)
 
-**UA Application by Cestia** · Diseño e ingeniería: equipo de Cestia
+[![Versión](https://img.shields.io/github/v/release/julzxli/mi-campus-ua?label=versi%C3%B3n&color=0b3a78)](https://github.com/julzxli/mi-campus-ua/releases/latest)
+[![Compilación](https://img.shields.io/github/actions/workflow/status/julzxli/mi-campus-ua/compilar.yml?branch=main&label=compilaci%C3%B3n)](https://github.com/julzxli/mi-campus-ua/actions)
+![Android 10 o superior](https://img.shields.io/badge/Android-10%20o%20superior-e8730c)
 
-> Proyecto estudiantil independiente. No es una app oficial de la Universidad del Atlántico ni está avalada por ella.
+El Campus IT de la Universidad del Atlántico se hizo para una pantalla de computador. En el celular toca ampliar, arrastrar y atinarle a enlaces diminutos para saber a qué hora es la clase.
 
-App propia para el celular y el computador sobre el Campus IT / Academusoft de la Universidad del Atlántico.
+Mi Campus UA abre ese mismo portal, lee lo que trae cada página y lo vuelve a dibujar para el celular. Hay app para Android y extensión para Chrome y Firefox, las dos con el mismo código.
 
-## App para Android
-1. En el celular, abre la sección **Releases** de este repositorio y descarga el archivo `.apk`.
-2. Ábrelo y permite instalar apps desde ese origen cuando Android lo pida. Requiere Android 10 o superior.
-3. Al abrirse, la app busca versiones nuevas aquí y ofrece instalarlas.
+**[Descargar el APK](https://github.com/julzxli/mi-campus-ua/releases/latest)**
 
-La app entra por la web oficial y navega en `uniatlantico.edu.co` y sus subdominios. Los sitios ajenos a la universidad se abren en tu navegador.
+> UA Application by Cestia. Es un proyecto estudiantil independiente: la Universidad del Atlántico no lo hizo, no lo avala y no responde por él.
 
-### Publicar una actualización
-1. Sube el número de `version` en `src/manifest.json` y escribe los cambios en `NOVEDADES.md`.
-2. Guarda los cambios y crea la etiqueta: `git tag v1.3.1` y `git push origin main v1.3.1`.
-3. GitHub compila, firma y publica el APK.
+## Cómo se ve
 
-La clave de firma no está en el repositorio. Si se pierde, los celulares no aceptarán más actualizaciones.
+<img src="docs/demo.gif" width="270" align="right" alt="Recorrido por el inicio, el horario, los pagos y el cambio de tema">
 
-## Probar en Chrome (computador)
-1. Abre `chrome://extensions` y activa **Modo de desarrollador**.
-2. Pulsa **Cargar descomprimida** y elige la carpeta `dist/chrome`.
-3. Pulsa el ícono de la extensión y luego **Entrar al Campus**.
+- **Horario** por días, con las horas libres entre clases.
+- **Notas** en tarjetas, con la definitiva a la vista y lo perdido en rojo.
+- **Pagos** con el valor y el estado de cada liquidación.
+- **Seis temas** con una escena que reacciona al tocarla.
+- **Ocho opciones de letra**, tres tamaños y foto de perfil.
 
-Chrome para Android no admite extensiones. En el celular usa Firefox.
+Todo lo que ajustas se guarda en tu dispositivo.
 
-## Firmar para Firefox (computador y Android)
-Solo Mozilla puede firmar, y lo hace desde tu cuenta.
-1. Entra a https://addons.mozilla.org/developers/ y crea o abre tu cuenta.
-2. Elige **Submit a New Add-on** y luego **On this site** (publicarla en la tienda).
-3. Sube `dist/mi-campus-ua-firefox-1.3.0.zip` y marca **Firefox** y **Firefox for Android**.
-4. Si preguntan por código minificado o generado, responde **No**.
-5. Usa los textos de abajo y envía. Mozilla puede revisarla antes o después de publicarla.
-6. En el celular, abre la página de la extensión en Firefox y pulsa **Agregar**.
+<br clear="right">
 
-**Nombre:** Mi Campus UA (no oficial)
+![Los seis temas: UA, Rosa, Osito, Noche, Caribe y Lavanda](docs/temas.png)
 
-**Resumen:** Una app cómoda para el celular sobre el Campus IT de la Universidad del Atlántico: horario por días, notas en tarjetas, temas y foto. Proyecto estudiantil no oficial.
+La misma tabla de notas en un celular, antes y después. A la derecha, los pagos. La primera imagen es la réplica del portal que usamos en las pruebas, y los datos de todas las capturas son inventados.
 
-**Notas para el revisor:** The extension redraws pages of campusit.uniatlantico.edu.co with its own UI and forwards clicks and input to the original controls. It sends no data anywhere else and never reads or stores the password. `cookies` is used only by the opt-in "Recordar al cerrar el navegador" setting, which adds an expiry date (12 h) to the university's own session cookie. `puente.js` runs in the page world because the site relies on `javascript:` links. The site requires a student account; the login screen can be seen without one.
+![Página de notas antes, notas después y pagos](docs/antes-y-despues.png)
 
-## Sesión: qué hace y qué no
-- Entra bien aunque abras el portal desde un favorito, sin ventanas emergentes.
-- Mantiene activo el Campus IT mientras esté abierto. Académico (Academusoft) tiene una sesión aparte y todavía no la mantiene.
-- "Recordar al cerrar el navegador" viene apagado. No lo uses en equipos compartidos.
-- Si la universidad ya cerró la sesión, hay que entrar de nuevo.
+## Instalar en Android
 
-## Para desarrollar
-- `src/lib/lector.js` convierte las páginas en datos; `src/app.js` dibuja; `src/lib/temas.js` tiene los temas y las fuentes (`src/fuentes`, licencia OFL).
-- `python empaquetar.py` crea los paquetes. Sube el número de `version` en `src/manifest.json` antes de cada envío.
-- `pruebas/probar.mjs` prueba con páginas simuladas (datos inventados).
+1. Descarga el `.apk` de la [última versión](https://github.com/julzxli/mi-campus-ua/releases/latest).
+2. Ábrelo y acepta instalar apps de ese origen cuando Android lo pida.
+3. Entra con tu usuario de siempre.
+
+Al abrirse, la app consulta si hay una versión nueva en este repositorio y te ofrece instalarla.
+
+Para usarla en el computador, mira [cómo cargar la extensión](docs/desarrollo.md#probar-la-extensión).
+
+## Cómo funciona
+
+No hay servidor nuestro ni API de la universidad. La app carga la página real, la oculta y pone encima su propia interfaz.
+
+```mermaid
+flowchart LR
+  P[Página del portal] -->|DOM| L[lector.js]
+  L -->|datos| A[app.js]
+  A -->|dibuja| U[Interfaz]
+  U -->|clic o texto| P
+```
+
+`lector.js` recorre el HTML y devuelve un modelo: títulos, tablas, pares de rótulo y valor, y controles. `app.js` dibuja ese modelo dentro de un Shadow DOM, para que los estilos del portal no se mezclen con los nuestros. Cada botón nuevo guarda una referencia al original. Cuando lo tocas, el clic ocurre en la página de la universidad, con sus validaciones y su sesión.
+
+Un `MutationObserver` vigila la página oculta. Si cambian los cupos de una materia, se lee otra vez y se redibuja solo cuando el modelo es distinto.
+
+En Android esto corre en un `WebView`, con el código inyectado antes de que cargue la página. En el navegador es una extensión Manifest V3. La interfaz es JavaScript sin frameworks ni dependencias, y la app usa una sola biblioteca: `androidx.webkit`.
+
+### Lo que nos hizo sudar
+
+**Tablas sin encabezados.** El portal casi no usa `<th>`. El lector mira el color de fondo de cada celda para saber cuál fila es título: azul o amarillo es encabezado, gris es subtítulo.
+
+**Una librería que pisa el navegador.** Academusoft carga una biblioteca antigua que reemplaza `Element` y `Event` por objetos suyos. Nuestro `instanceof Element` explotaba y la app mostraba la página vieja. Ahora guardamos `Event` antes de que cargue y reconocemos los nodos por `nodeType`.
+
+**El menú vive en otro documento.** Es un árbol dentro de un `iframe`, y cada grupo pide sus opciones al servidor cuando se abre. La app lo lee desde afuera, abre el grupo por ti y espera la respuesta.
+
+**Enlaces `javascript:`.** Una extensión no puede accionarlos desde su entorno aislado. `puente.js` corre en la página y hace el clic por ella.
+
+**El aviso que asusta.** Al entrar, el portal a veces abre una ventana que dice que tu sesión finalizó. Habla de la sesión anterior, en otro equipo. La app pulsa "Cerrar" y te lo cuenta en una línea.
+
+**Temas sin tirones.** Cada escena era un solo SVG, y mover una hoja obligaba a repintarlo completo. Ahora cada pieza que se mueve es una capa aparte y solo se animan posición, tamaño, giro y opacidad.
+
+## Tu cuenta y tus datos
+
+- La contraseña se escribe en el formulario original de la universidad. La app no la lee ni la guarda.
+- El tema, la letra, la foto y el apodo se quedan en tu dispositivo.
+- No hay analítica ni anuncios. Aparte de la universidad, la app solo consulta GitHub para buscar versiones nuevas.
+- Antes de instalar una actualización, la app compara el SHA-256 del archivo con el que publica GitHub.
+- "Recordar al cerrar el navegador" viene apagado. Si lo activas, la sesión puede durar hasta 12 horas; no lo hagas en un equipo compartido.
+
+## Lo que todavía no hace
+
+- Academusoft maneja una sesión aparte del Campus IT. Mantenemos activa la del Campus, pero la de Academusoft se cierra si la dejas quieta.
+- No hemos visto todas las páginas del portal. Las que no conocemos se dibujan con reglas generales y pueden quedar raras.
+- Si la universidad cambia el HTML, algo se puede romper hasta que lo ajustemos.
+
+¿Una página se ve mal? En la app, ve a **Apariencia → Copiar informe** y pégalo en un [issue](https://github.com/julzxli/mi-campus-ua/issues). El informe lleva la estructura de la página con los textos y los números tapados. Los issues son públicos, así que dale una leída antes de enviarlo.
+
+## Para meterle mano al código
+
+| Archivo | Qué hace |
+|---|---|
+| `src/lib/lector.js` | Convierte cada página del portal en datos |
+| `src/app.js` | Dibuja la interfaz y devuelve los clics al portal |
+| `src/lib/temas.js`, `escenas.js` | Colores, fuentes y escenas animadas |
+| `src/puente.js`, `entrada.js` | Lo que tiene que correr dentro de la página |
+| `android/` | La app: `WebView`, ventanas, descargas y actualizaciones |
+| `pruebas/` | Réplicas del portal con datos inventados |
+
+La [guía de desarrollo](docs/desarrollo.md) explica cómo compilar, probar y publicar. Los textos para la tienda de Firefox están en [docs/firefox.md](docs/firefox.md).
+
+Las fuentes incluidas tienen licencia SIL OFL; los avisos están en [LICENCIAS.txt](src/fuentes/LICENCIAS.txt).
+
+Diseño e ingeniería: equipo de Cestia.

@@ -1,0 +1,61 @@
+# Guía de desarrollo
+
+## Probar la extensión
+
+Necesitas Python 3. Desde la raíz del repositorio:
+
+```sh
+python empaquetar.py
+```
+
+Eso crea `dist/chrome` y `dist/firefox`.
+
+1. En Chrome, abre `chrome://extensions` y activa **Modo de desarrollador**.
+2. Pulsa **Cargar descomprimida** y elige `dist/chrome`.
+3. Pulsa el ícono de la extensión y luego **Entrar al Campus**.
+
+Chrome para Android no admite extensiones. En el celular se usa Firefox, y ahí la extensión debe estar [firmada por Mozilla](firefox.md).
+
+## Compilar la app
+
+Necesitas Java 17, el SDK de Android 36 y Gradle 8.13.
+
+```sh
+python android/preparar.py
+cd android
+gradle assembleRelease
+```
+
+`preparar.py` une todo `src/` en `assets/campus.js` y copia las fuentes. Ese archivo se genera; los cambios van en `src/`. Sin las variables `FIRMA_ARCHIVO` y `FIRMA_CLAVE`, el APK sale sin firmar y Android no lo instala.
+
+## Pruebas
+
+Las pruebas abren Chrome con réplicas del portal (`pruebas/paginas`) y revisan la interfaz. Los datos son inventados. La ruta de Chrome está escrita para Windows en ambos archivos.
+
+Instala `puppeteer-core` en una carpeta aparte y pásala como primer argumento:
+
+```sh
+node pruebas/probar.mjs <carpeta> local     # la extensión con páginas de prueba
+node pruebas/probar.mjs <carpeta> app       # el código de la app con las mismas páginas
+node pruebas/probar.mjs <carpeta> app-real  # llega hasta el login real, sin entrar
+node pruebas/tamanos.mjs <carpeta>          # 16 pantallas, del celular pequeño a la tableta
+```
+
+Antes de `app`, `app-real` y `tamanos.mjs` hay que correr `python android/preparar.py`.
+
+Cuando aparezca una página que se lee mal, agrega su estructura a `pruebas/paginas` con datos falsos y corrige el lector contra ella. Nunca subas una página real: trae nombre, documento y notas de alguien.
+
+## Publicar una versión
+
+1. Sube `version` en `src/manifest.json`. La app y la extensión toman el número de ahí.
+2. Escribe los cambios en `NOVEDADES.md`. La app muestra ese texto al ofrecer la actualización y lo corta a los 600 caracteres.
+3. Guarda los cambios y crea la etiqueta:
+
+```sh
+git tag v1.3.1
+git push origin main v1.3.1
+```
+
+GitHub Actions compila, firma y publica el APK. Después borra la versión anterior para que solo quede una descarga.
+
+La clave de firma no está en el repositorio. Si se pierde, Android rechazará las actualizaciones y habrá que desinstalar la app para seguir.
