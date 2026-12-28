@@ -18,7 +18,7 @@ const velo = document.createElement('style'); velo.textContent = {json.dumps(t('
 {t('lib/lector.js')}
 UAX.nativo = (o) => globalThis.UAXNativo?.postMessage(JSON.stringify(o));
 if (window === top && globalThis.UAXNativo) {{
-  const contar = async () => {{ const a = await UAX.leer(); UAXNativo.postMessage(JSON.stringify({{ recordar: a.recordar, color: (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).cab }})); }};
+  const contar = async () => {{ const a = await UAX.leer(); UAXNativo.postMessage(JSON.stringify({{ recordar: a.recordar, color: (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).cab, fondo: (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).fondo }})); }};
   UAX.api.storage.onChanged.addListener(contar); contar();
 }}
 {t('app.js')}

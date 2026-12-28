@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
                     JSONObject o = new JSONObject(m.getData());
                     if (o.has("listo")) { terminarCarga(); return; }
                     if (o.has("actualizar")) { Actualizador.buscar(this, true); return; }
-                    ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putString("color", o.getString("color")).apply();
+                    ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putString("color", o.getString("color")).putString("fondo", o.getString("fondo")).apply();
                     pintarFondo(o.getString("color"));
                 } catch (org.json.JSONException ignorado) { }
             });
@@ -160,6 +160,7 @@ public class MainActivity extends Activity {
             WebViewCompat.addDocumentStartJavaScript(w, interfaz, ORIGEN);
             WebViewCompat.addDocumentStartJavaScript(w, PASO, Collections.singleton("https://www." + DOMINIO));
         }
+        w.setBackgroundColor(Color.parseColor(ajustes.getString("fondo", "#f3f6fb"))); // sin destello blanco entre páginas
         w.setWebViewClient(new Cliente());
         w.setWebChromeClient(new Cromo());
         w.setDownloadListener((url, agente, disp, mime, tam) -> descargar(url, agente, disp, mime));
@@ -221,6 +222,7 @@ public class MainActivity extends Activity {
         }
 
         @Override public void onPageStarted(WebView v, String url, Bitmap icono) {
+            v.setBackgroundColor(esCampus(Uri.parse(url)) ? Color.parseColor(ajustes.getString("fondo", "#f3f6fb")) : Color.WHITE);
             v.getSettings().setTextZoom(esCampus(Uri.parse(url)) ? 100 : Math.round(letra * 100));
             CookieManager.getInstance().flush();
         }

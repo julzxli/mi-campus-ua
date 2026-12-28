@@ -8,7 +8,7 @@ await new Promise((r) => srv.listen(0, r)); const B = `http://localhost:${srv.ad
 const nav = await pp.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
 const CASOS = [[280, 653, 3, 1], [320, 568, 2, 1], [320, 640, 1.5, 1.3], [360, 740, 3, 1], [360, 740, 3, 1.5], [393, 851, 2.75, 1], [412, 915, 2.6, 1.3], [480, 960, 2, 1], [600, 960, 1.5, 1], [740, 360, 3, 1], [800, 1280, 1.5, 1], [840, 1200, 2, 1.3], [1024, 768, 1, 1], [360, 800, 3, 2], [280, 653, 3, 1.3], [411, 731, 2.6, .85]];
 const medir = () => { const r = document.querySelector('uax-app')?.shadowRoot, m = []; if (!r) return ['sin app']; if (Math.abs(visualViewport.scale - 1) > .01) m.push('escala ' + visualViewport.scale);
-  const sel = '.mod,.btn,.carta,.fila,.nav button,.item,.ent,.seg button,.tema,.dias button,.saludo,.cab,.kv>div,.par,.bl,.caja';
+  const sel = '.mod,.ren,.puerta,.cl,.def,.cortes>div,.est,.monto,.enc,.btn,.carta,.fila,.nav button,.item,.ent,.seg button,.tema,.dias button,.saludo,.cab,.kv>div,.par,.bl,.caja';
   for (const e of r.querySelectorAll(sel)) { const b = e.getBoundingClientRect(); if (!b.width) continue; const n = e.className + ' «' + e.innerText?.slice(0, 22).replace(/\n/g, ' ') + '»';
     if (b.right > innerWidth + 1 || b.left < -1) m.push('sale: ' + n); if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'visible') m.push('texto desborda: ' + n); if (e.scrollHeight > e.clientHeight + 3 && !e.matches('.ent,.saludo,select')) m.push('alto desborda: ' + n); }
   return [...new Set(m)].slice(0, 5); };
@@ -20,6 +20,6 @@ await Promise.all([0, 1, 2, 3].map(async (k) => { for (const [i, [w, h, d, l]] o
     if (pag === 'ajustes') { await f.evaluate(() => [...document.querySelector('uax-app').shadowRoot.querySelectorAll('button')].find((b) => /Cambiar apariencia/.test(b.innerText)).click()); await dormir(150); }
     if (pag === 'marcos') f = p.frames().find((x) => x.url().includes('campus.html'));
     const m = await f.evaluate(medir); if (m.length) { mal++; console.log(`${w}x${h} letra ${l} ${pag}: ${m.join(' | ')}`); }
-    if (['academico', 'horario', 'matricula', 'ajustes'].includes(pag)) await p.screenshot({ path: path.join(D, `${pag}-${w}x${h}-${l}.png`) });
+    if (['academico', 'horario', 'matricula', 'notas', 'ajustes'].includes(pag)) await p.screenshot({ path: path.join(D, `${pag}-${w}x${h}-${l}.png`) });
   } await c.close(); } }));
 await nav.close(); srv.close(); console.log(mal ? mal + ' con problemas' : 'TODO BIEN'); process.exit(mal ? 1 : 0);

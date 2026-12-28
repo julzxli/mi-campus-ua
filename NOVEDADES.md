@@ -1,3 +1,4 @@
 - Pantalla de carga animada y movimiento más cuidado en toda la app.
+- Rediseño de las páginas: inicio más claro, definitiva destacada en notas, valor y estado en pagos, y horario con horas libres.
 - Corrige los cuadros en pantallas angostas, con otras densidades (DPI) y con letra grande.
 - Actualizaciones con barra de progreso y botón "Buscar actualizaciones" en Apariencia.

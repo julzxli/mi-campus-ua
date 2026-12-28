@@ -24,6 +24,9 @@
     for (const k of ['fondo', 'carta', 'texto', 'suave', 'linea', 'marca', 'sobre', 'acento', 'tinte', 'cab', 'dibujo', 'fuente']) el.style.setProperty('--' + k, t[k]);
     el.style.setProperty('--radio', t.radio + 'px');
     el.style.setProperty('--letra', 16 * (a.letra || 1) * (globalThis.__uaxEscala || 1) + 'px');
+    const [ok, okf, av, avf, mal] = t.oscuro ? ['#8fe0ab', '#1d3a2b', '#f5cf82', '#40351c', '#ffa79e'] : ['#17653a', '#dff3e5', '#7a4a00', '#fdeccb', '#a92a1f'];
+    for (const [k, v] of Object.entries({ ok, okf, av, avf, mal })) el.style.setProperty('--' + k, v);
+    el.style.setProperty('--corre', (a.tema in UAX.TEMAS && a.tema !== 'ua' ? -1.2 : -4) + 'em');
     el.style.colorScheme = t.oscuro ? 'dark' : 'light';
   };
 })();
