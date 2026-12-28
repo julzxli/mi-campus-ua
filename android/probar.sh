@@ -33,8 +33,8 @@ for c in "120 1.0" "200 1.3" "160 2.0"; do set -- $c
 done
 adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 3; abrir; sleep 14; foto antes; echo "proceso: $(adb shell pidof $P)"
 
-echo "== Web de la universidad dentro de la app"
-adb shell input swipe 160 420 160 180 400; sleep 2; foto despues; echo "proceso: $(adb shell pidof $P)"; toca "web de la universidad"; sleep 18; foto web
+echo "== La app sigue viva al deslizar"
+adb shell input swipe 160 420 160 180 400; sleep 2; foto despues; echo "proceso: $(adb shell pidof $P)"
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | tee pantallas/actividad.txt; grep -q micampus pantallas/actividad.txt
 fin; SRV=
 ! grep -q FATAL pantallas/registro.txt

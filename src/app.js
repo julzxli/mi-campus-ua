@@ -7,6 +7,8 @@
   // El ancho de celular lo decide la página superior, aunque sea un marco.
   let a = await UAX.leer();
   if (UAX.enApp) a.on = true; // en la app no hay vuelta a la página vieja
+  // En el celular la sesión se recuerda desde el principio; se puede apagar en Apariencia.
+  if (UAX.enApp && esTope && !(await UAX.api.storage.local.get('recordar')).hasOwnProperty('recordar')) { a.recordar = true; await UAX.api.storage.local.set({ recordar: true }).catch(() => {}); }
   const ponerVista = () => {
     if (!esTope || !document.head) return;
     let m = document.querySelector('meta[name=viewport]');
@@ -14,6 +16,14 @@
     m.content = a.on && a.modo !== 'escritorio' ? 'width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover' : 'width=1100';
   };
   ponerVista();
+  // ---------- Sesión activa ----------
+  // Cada marco anota que hubo un toque; la página de arriba (también el frameset de Academusoft) avisa al portal.
+  for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { try { localStorage.setItem('uax-uso', Date.now()); } catch { /* sin espacio */ } }, true);
+  if (esTope && !/(login|logueo)\.jsp$/.test(location.pathname)) {
+    const inicio = Date.now(), avisar = () => { if (a.viva && Date.now() - Math.max(inicio, +localStorage.getItem('uax-uso') || 0) < 3 * 3600e3) fetch('/uniatlantico/hermesoft/vortal/miVortal/ventanas/hms_alert.jsp', { credentials: 'same-origin', cache: 'no-store' }).catch(() => {}); };
+    setInterval(avisar, 4 * 60e3);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) avisar(); }); // al volver a la app
+  }
   // Nada del portal se ve hasta decidir qué es: así no asoma su «Cargando su configuración» mientras llega la página.
   if (a.on) { raizHtml.dataset.uax = 'espera'; setTimeout(() => { if (raizHtml.dataset.uax === 'espera') raizHtml.dataset.uax = 'off'; }, 30000); }
   if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
@@ -335,9 +345,4 @@
   if (!principal) addEventListener('beforeunload', () => { try { frameElement.dispatchEvent(new CustomEvent('uax-carga', { bubbles: true })); } catch { /* otro sitio */ } });
   UAX.api.storage.onChanged.addListener(async () => { a = await UAX.leer(); ponerVista(); firma = ''; if (modelo.tipo === 'login') pintar(); else { modelo = UAX.leerPagina(); firma = huella(modelo); pintar(); } });
 
-  // ---------- Sesión activa ----------
-  if (principal && modelo.tipo === 'campus') {
-    let uso = Date.now(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { uso = Date.now(); }, true);
-    setInterval(() => { if (a.viva && Date.now() - uso < 3 * 3600e3) fetch('/uniatlantico/hermesoft/vortal/miVortal/ventanas/hms_alert.jsp', { credentials: 'same-origin', cache: 'no-store' }).catch(() => {}); }, 5 * 60e3);
-  }
 })();

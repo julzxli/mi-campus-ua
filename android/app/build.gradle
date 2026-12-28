@@ -14,7 +14,7 @@ android {
         def prueba = findProperty('versionesPrueba')
         if (prueba) { versionName '0.0.1'; versionCode 1 }
         manifestPlaceholders = [claro: prueba ? 'true' : 'false']
-        buildConfigField 'String', 'VERSIONES', '"' + (prueba ?: "https://api.github.com/repos/${System.getenv('GITHUB_REPOSITORY') ?: 'julzxli/mi-campus-ua'}/releases/latest") + '"'
+        buildConfigField 'String', 'VERSIONES', '"' + (prueba ?: "https://github.com/${System.getenv('GITHUB_REPOSITORY') ?: 'julzxli/mi-campus-ua'}/releases/latest/download/latest.json") + '"'
     }
     buildFeatures { buildConfig true }
     signingConfigs { propia {

@@ -94,8 +94,31 @@ public class MainActivity extends Activity {
 
         // Sin "recordar", cada arranque empieza limpio; con él, la sesión dura hasta 12 horas.
         boolean conservar = ajustes.getBoolean("recordar", false) && System.currentTimeMillis() - ajustes.getLong("uso", 0) < DOCE_HORAS;
-        if (conservar) principal.loadUrl(INICIO);
-        else CookieManager.getInstance().removeAllCookies(x -> principal.loadUrl(INICIO));
+        if (conservar) reanudar(principal);
+        else {
+            ajustes.edit().remove("galletas").remove("donde").apply();
+            CookieManager.getInstance().removeAllCookies(x -> principal.loadUrl(INICIO));
+        }
+    }
+
+    /** Las cookies de sesión se pierden al cerrar la app: se reponen y se vuelve donde se estaba. */
+    private void reanudar(WebView w) {
+        String galletas = ajustes.getString("galletas", ""), donde = ajustes.getString("donde", "");
+        if (galletas.isEmpty() || donde.isEmpty()) { w.loadUrl(INICIO); return; }
+        for (String g : galletas.split("; ")) CookieManager.getInstance().setCookie("https://" + HOST + "/", g + "; Path=/; Secure");
+        w.loadUrl(donde); // si el portal ya la cerró, la interfaz manda al inicio de sesión
+    }
+
+    private void guardarSesion() {
+        WebView w = ventanas.peek();
+        String donde = w == null ? null : w.getUrl();
+        SharedPreferences.Editor e = ajustes.edit();
+        if (!ajustes.getBoolean("recordar", false)) e.remove("galletas").remove("donde");
+        else if (donde != null && esCampus(Uri.parse(donde)) && !donde.matches(".*(login|logueo)\\.jsp.*")) {
+            String galletas = CookieManager.getInstance().getCookie(donde);
+            if (galletas != null) e.putString("galletas", galletas).putString("donde", donde);
+        } else e.remove("galletas").remove("donde");
+        e.apply();
     }
 
     /** Quita la pantalla de carga y solo entonces busca versiones nuevas. */
@@ -314,6 +337,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         ajustes.edit().putLong("uso", System.currentTimeMillis()).apply();
+        guardarSesion();
         CookieManager.getInstance().flush();
     }
 
