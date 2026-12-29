@@ -74,6 +74,9 @@
         "lib/estilos.js",
         "lib/ajustes.js",
         "lib/lector.js",
+        "lib/academico.js",
+        "lib/excel.js",
+        "lib/recordatorios.js",
         "app.js"
       ],
       "run_at": "document_start",
