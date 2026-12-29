@@ -23,8 +23,9 @@ public class Latido extends JobService {
     private static final int ID = 1;
 
     static void programar(Context c) {
-        c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(ID, new ComponentName(c, Latido.class))
+        try { c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(ID, new ComponentName(c, Latido.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15 * 60_000L, 5 * 60_000L).build());
+        } catch (RuntimeException e) { android.util.Log.w("MiCampus", "latido", e); } // sin avisos la sesión dura menos, pero la app sigue
     }
 
     static void parar(Context c) { c.getSystemService(JobScheduler.class).cancel(ID); }
