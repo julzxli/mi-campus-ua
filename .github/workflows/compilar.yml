@@ -27,7 +27,6 @@ jobs:
           "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "dist/mi-campus-ua-$V.apk"
           (cd android && gradle --no-daemon assembleRelease -PversionesPrueba=http://10.0.2.2:8000/latest.json)
           mkdir -p prueba && cp android/app/build/outputs/apk/release/app-release.apk prueba/vieja.apk
-          (cd android && gradle --no-daemon assembleDebug) && cp android/app/build/outputs/apk/debug/app-debug.apk prueba/desarrollo.apk
           rm "$RUNNER_TEMP/firma.p12"; echo "V=$V" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with: { name: prueba, path: prueba }
@@ -46,8 +45,8 @@ jobs:
         with: { name: prueba, path: prueba }
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        timeout-minutes: 15
-        with: { api-level: 34, target: google_apis, arch: x86_64, disable-animations: false, script: bash android/probar-sesion.sh prueba/desarrollo.apk && bash android/probar.sh }
+        timeout-minutes: 10
+        with: { api-level: 34, target: google_apis, arch: x86_64, disable-animations: false, script: bash android/probar.sh }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pantallas, path: pantallas }

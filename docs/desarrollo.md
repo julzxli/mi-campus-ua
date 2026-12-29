@@ -45,7 +45,7 @@ Antes de `app`, `app-real` y `tamanos.mjs` hay que correr `python android/prepar
 
 ### La sesión al cerrar la app
 
-`pruebas/portal.mjs` imita el recorrido de entrada del portal (marco, formulario y cookies por carpeta) y sirve de proxy HTTPS para un Android virtual. `android/probar-sesion.sh` lo usa con el APK de desarrollo: entra, cierra la app de varias formas y revisa que siga adentro. Corre en GitHub Actions al lanzar «Compilar app» a mano.
+`node pruebas/portal.mjs 8899` imita el recorrido de entrada del portal (marco, formulario y cookies por carpeta) y sirve de proxy HTTPS para un emulador. Sirve para entrar, cerrar la app, volver a abrirla y ver en `localhost:8899/registro` si siguió adentro o pidió entrar. El emulador debe aceptar su certificado de prueba.
 
 Cuando aparezca una página que se lee mal, agrega su estructura a `pruebas/paginas` con datos falsos y corrige el lector contra ella. Nunca subas una página real: trae nombre, documento y notas de alguien.
 
