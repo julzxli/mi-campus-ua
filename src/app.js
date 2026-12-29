@@ -37,6 +37,20 @@
   UAX.ponerFuentes();
   const host = document.createElement('uax-app'), sombra = host.attachShadow({ mode: 'open' }), lienzo = h('div');
   sombra.append(h('style', {}, UAX.CSS), lienzo);
+  host.addEventListener('click', (e) => {
+    if (!a.sonido) return;
+    const el = e.composedPath()[0], b = el.closest?.('button,a,select,summary,input[type=checkbox],input[type=radio],input[type=submit]');
+    if (!b) { if (el.classList?.contains('velo')) UAX.sonar('volver'); return; }
+    if (b.type === 'checkbox' || b.type === 'radio') return UAX.sonar(b.checked ? 'si' : 'no');
+    const t = plano(b.getAttribute('aria-label') || b.textContent || '');
+    UAX.sonar(/cerrar sesion|salir|eliminar|quitar/.test(t) ? 'salir' : /volver|cerrar|inicio/.test(t) ? 'volver' : b.type === 'submit' || /entrar|ingresar|continuar|guardar/.test(t) ? 'si' : /menu|apariencia|horario|notas|pagos|calificaciones/.test(t) ? 'abrir' : 'toque');
+  }, true);
+  // El gesto de retroceder del celular: cierra el panel o vuelve al inicio. Devuelve false si no había a dónde volver.
+  window.uaxAtras = () => {
+    if (!host.isConnected || !modelo) return false;
+    if (hoja) { if (modelo.aviso?.length) return true; hoja = null; } else if (vista === 'pagina') { sentido = -1; vista = 'inicio'; } else return false;
+    if (a.sonido) UAX.sonar('volver'); pintar(); return true;
+  };
   // El portal bloquea Retroceso, Shift y F-teclas: que no alcance nuestros campos.
   for (const ev of ['keydown', 'keyup', 'keypress', 'mouseup', 'contextmenu']) host.addEventListener(ev, (e) => e.stopPropagation());
 

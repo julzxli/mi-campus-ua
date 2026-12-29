@@ -1,5 +1,4 @@
-La app ahora recuerda tu sesión y vuelve a avisarte cuando hay versión nueva.
+Retroceder ya no te saca de la app, y cada acción tiene su sonido.
 
-- Si cierras la app, al abrirla vuelves donde estabas (hasta 12 horas, si la universidad no cierra la sesión antes). Puedes apagarlo en Apariencia.
-- El portal se mantiene activo en todas las pantallas, también en Academusoft.
-- Arreglamos el aviso de actualizaciones. Esta versión descárgala a mano una sola vez.
+- El gesto de retroceder cierra el panel que tengas abierto o vuelve al inicio. Desde el inicio no hace nada, así que no pierdes la sesión por accidente.
+- Sonidos cortos al tocar, abrir, volver, activar y desactivar. Puedes apagarlos en Ajustes, en «Sonidos».

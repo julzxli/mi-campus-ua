@@ -2,7 +2,7 @@
 var UAX = globalThis.UAX = {};
 UAX.api = globalThis.browser ?? globalThis.chrome;
 UAX.ENTRAR = 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp';
-UAX.INICIAL = { on: true, tema: 'ua', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, letra: 1, fuente: 'tema' };
+UAX.INICIAL = { on: true, tema: 'ua', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, sonido: true, letra: 1, fuente: 'tema' };
 
 UAX.h = (tag, props, ...hijos) => {
   const el = document.createElement(tag);
@@ -52,3 +52,19 @@ UAX.reparar = (t) => (/[a-z]\?[a-z]/i.test(t) ? TILDES.reduce((x, [re, por]) => 
 UAX.limpio = (t) => UAX.reparar((t ?? '').replace(/[\s\u00a0]+/g, ' ').trim());
 UAX.leer = async () => ({ ...UAX.INICIAL, ...(await UAX.api.storage.local.get(Object.keys(UAX.INICIAL))) });
 UAX.guardar = (x) => UAX.api.storage.local.set(x);
+// Sonidos cortos hechos en el momento: sin archivos. Cada uno es una lista de [frecuencia inicial, final, cuándo, cuánto].
+UAX.sonar = (() => {
+  const SON = { toque: [[720, 520, 0, .06]], abrir: [[440, 880, 0, .11]], volver: [[760, 380, 0, .11]], si: [[660, 660, 0, .07], [990, 990, .07, .11]], no: [[520, 520, 0, .07], [390, 390, .07, .11]], salir: [[520, 180, 0, .2]] };
+  let ctx;
+  return (tipo) => {
+    try {
+      ctx ??= new AudioContext(); ctx.resume?.();
+      for (const [de, a, t, d] of SON[tipo] ?? SON.toque) {
+        const o = ctx.createOscillator(), g = ctx.createGain(), y = ctx.currentTime + t;
+        o.frequency.setValueAtTime(de, y); o.frequency.exponentialRampToValueAtTime(a, y + d);
+        g.gain.setValueAtTime(.0001, y); g.gain.exponentialRampToValueAtTime(.16, y + .008); g.gain.exponentialRampToValueAtTime(.0001, y + d);
+        o.connect(g).connect(ctx.destination); o.start(y); o.stop(y + d + .02);
+      }
+    } catch { /* sin audio */ }
+  };
+})();

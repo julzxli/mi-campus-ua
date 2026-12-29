@@ -52,6 +52,7 @@
       h('section', { class: 'sec' }, h('h2', {}, 'Vista'), seg('modo', [['auto', 'Automática'], ['telefono', 'Teléfono'], ['escritorio', 'Escritorio']])),
       h('section', { class: 'sec' }, h('h2', {}, 'Sesión'), h('div', { class: 'carta sec' },
         sw('viva', 'Mantener activo el Campus IT', 'Evita el cierre por inactividad mientras el portal está abierto, hasta 3 horas sin usarlo.'),
+        sw('sonido', 'Sonidos', 'Un toque corto en cada acción.'),
         sw('recordar', UAX.enApp ? 'Recordar al cerrar la app' : 'Recordar al cerrar el navegador', 'Conserva tu sesión hasta 12 horas si la universidad no la cierra antes. No lo actives en equipos compartidos.'))),
       UAX.enApp && h('section', { class: 'sec' }, h('h2', {}, 'Actualizaciones'), h('div', { class: 'carta sec' }, h('p', {}, 'Versión ' + (globalThis.__uaxVersion || '')),
         h('button', { class: 'btn', type: 'button', onclick: () => UAX.nativo({ actualizar: 1 }) }, 'Buscar actualizaciones'))),

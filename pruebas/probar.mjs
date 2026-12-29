@@ -59,6 +59,7 @@ try {
     await p.reload(); await dormir(1000); ok('foto y tema persisten', await f.evaluate(`!!${S}.querySelector(".foto img") && ${S}.querySelector(".app").style.getPropertyValue("--cab")==="#6b4bbd"`));
     await p.setViewport({ width: 1280, height: 800 }); await p.reload(); await dormir(900); await clic(f, 'Horario'); await dormir(900); await foto('pc-horario'); await clic(f, 'Calificaciones'); await dormir(400); await clic(f, 'Notas del Semestre'); await dormir(800); await foto('pc-notas');
     ok('tabla en escritorio', await marco().evaluate(`!!${S}.querySelector("table")`)); await clic(f, 'Volver al inicio'); await dormir(300); await foto('pc-inicio');
+    if (app) { await clic(f, 'Horario'); await dormir(900); ok('retroceder vuelve al inicio', await f.evaluate('window.uaxAtras()')); await dormir(400); ok('en el inicio no queda a dónde retroceder', !(await f.evaluate('window.uaxAtras()'))); }
     await clic(f, 'Cerrar sesión'); await dormir(300); ok('cerrar sesión usa el botón original', (await p.title()) === 'SALIO');
     if (app) throw 'fin'; const o = await nav.newPage(); await o.setViewport({ width: 360, height: 560 }); await o.goto(`chrome-extension://${id}/panel.html?popup`); await dormir(400); await o.screenshot({ path: path.join(fotos, 'panel.png') }); ok('panel', (await o.evaluate('document.body.innerText')).includes('Entrar al Campus'));
     // Cookie: con la opción apagada no se toca; encendida gana vencimiento.

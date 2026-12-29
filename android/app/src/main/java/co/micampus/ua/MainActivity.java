@@ -76,6 +76,8 @@ public class MainActivity extends Activity {
             return in.consumeSystemWindowInsets();
         });
         setContentView(raiz);
+        if (android.os.Build.VERSION.SDK_INT >= 33) // Android 13 en adelante ya no llama a onBackPressed
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::atras);
         // La letra grande del sistema se la pasamos a la interfaz para que cuadros y texto crezcan juntos.
         letra = Math.max(0.85f, Math.min(2f, getResources().getConfiguration().fontScale));
         interfaz = "globalThis.__uaxEscala=" + letra + ";\n" + leer("campus.js");
@@ -326,13 +328,20 @@ public class MainActivity extends Activity {
         esperaArchivo = null;
     }
 
-    @SuppressWarnings("deprecation")
-    @Override public void onBackPressed() {
+    /** El gesto de retroceder nunca saca de la app: cierra paneles, vuelve al inicio o cierra la ventana del portal. */
+    private void atras() {
         WebView w = ventanas.peek();
-        if (ventanas.size() > 1) cerrar(w);
-        else if (w != null && w.canGoBack() && w.getUrl() != null && !esCampus(Uri.parse(w.getUrl()))) w.goBack();
-        else moveTaskToBack(true); // En el Campus no retroceder: el portal cierra la sesión si se vuelve atrás.
+        if (w == null) return;
+        w.evaluateJavascript("(function r(w){try{if(w.uaxAtras&&w.uaxAtras())return true;for(var i=0;i<w.frames.length;i++)if(r(w.frames[i]))return true}catch(e){}return false})(window)", hecho -> {
+            if ("true".equals(hecho)) return;
+            if (ventanas.size() > 1) cerrar(w);
+            else if (w.getUrl() != null && !esCampus(Uri.parse(w.getUrl())) && w.canGoBack()) w.goBack();
+        });
     }
+
+    @SuppressWarnings("deprecation")
+    @android.annotation.SuppressLint("MissingSuperCall")
+    @Override public void onBackPressed() { atras(); } // Android 12 o menor
 
     @Override protected void onPause() {
         super.onPause();
