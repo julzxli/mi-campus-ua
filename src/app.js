@@ -327,7 +327,14 @@
     if (f === firma && modelo) { modelo = n.menu ? n : modelo; return; }
     const escribe = sombra.activeElement?.matches('input.ent,textarea.ent');
     if (escribe && modelo && Date.now() - ultimaTecla < 900) { clearTimeout(espera); espera = setTimeout(leerYpintar, 950); return; }
-    firma = f; modelo = n; if (n.nombre) sessionStorage.setItem(recuerdo, n.nombre); pintar();
+    firma = f; modelo = n; if (n.nombre) sessionStorage.setItem(recuerdo, n.nombre); pintar(); anotarSesion();
+  }
+  // En la app: dónde retomar la sesión al reabrir. La respuesta al formulario no se puede volver a pedir; su inicio es index.jsp.
+  let anotada;
+  function anotarSesion() {
+    if (!UAX.enApp || !principal || !/^(campus|login)$/.test(modelo.tipo)) return;
+    const s = modelo.tipo === 'login' ? '' : location.pathname.replace(/val_user\.jsp$/, 'index.jsp') + (/val_user\.jsp$/.test(location.pathname) ? '' : location.search);
+    if (s !== anotada) { anotada = s; UAX.nativo({ sesion: s, marco: !esTope }); }
   }
   let ultimaTecla = 0; host.addEventListener('input', () => { ultimaTecla = Date.now(); });
 
@@ -349,6 +356,7 @@
     firma = huella(modelo); if (modelo.nombre) sessionStorage.setItem(recuerdo, modelo.nombre);
     document.body.append(host); mirarMenu();
     if (!vacia) pintar();
+    anotarSesion();
     new MutationObserver((ms) => { if (ms.some((m) => m.target !== host && !host.contains(m.target) && m.attributeName !== 'data-uax-marco' && !(m.target.hasAttribute?.('data-uax-marco')))) { clearTimeout(espera); espera = setTimeout(leerYpintar, 220); } })
       .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'disabled', 'value', 'src'] });
   } catch (e) { console.error('[Mi Campus UA]', e); raizHtml.dataset.uax = 'off'; host.remove(); return; }

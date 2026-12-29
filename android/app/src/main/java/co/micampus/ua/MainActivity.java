@@ -50,11 +50,11 @@ public class MainActivity extends Activity {
     static final String PASO = "if (window === top && location.hash === '#mi-campus') location.replace('" + ENTRADA + "');";
     static final Set<String> ORIGEN = Collections.singleton("https://" + HOST);
     private static final int ARCHIVO = 7;
-    private static final long DOCE_HORAS = 12 * 3600_000L;
 
     private final Deque<WebView> ventanas = new ArrayDeque<>();
     private FrameLayout raiz;
     private SharedPreferences ajustes;
+    private Sesion sesion;
     private ValueCallback<Uri[]> esperaArchivo;
     private String interfaz;
     private float letra = 1;
@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         ajustes = getSharedPreferences("app", MODE_PRIVATE);
+        sesion = new Sesion(this);
         raiz = new FrameLayout(this);
         raiz.setBackgroundColor(Carga.AZUL);
         raiz.setOnApplyWindowInsetsListener((v, in) -> {
@@ -94,33 +95,12 @@ public class MainActivity extends Activity {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             Toast.makeText(this, "Actualiza \"Android System WebView\" en Play Store para ver Mi Campus UA.", Toast.LENGTH_LONG).show();
 
-        // Sin "recordar", cada arranque empieza limpio; con él, la sesión dura hasta 12 horas.
-        boolean conservar = ajustes.getBoolean("recordar", false) && System.currentTimeMillis() - ajustes.getLong("uso", 0) < DOCE_HORAS;
-        if (conservar) reanudar(principal);
+        // Sin "recordar", cada arranque empieza limpio. Con él se vuelve al inicio del Campus; si el portal ya cerró la sesión, la interfaz pide entrar.
+        if (sesion.hay()) principal.loadUrl(sesion.retomar());
         else {
-            ajustes.edit().remove("galletas").remove("donde").apply();
+            sesion.olvidar();
             CookieManager.getInstance().removeAllCookies(x -> principal.loadUrl(INICIO));
         }
-    }
-
-    /** Las cookies de sesión se pierden al cerrar la app: se reponen y se vuelve donde se estaba. */
-    private void reanudar(WebView w) {
-        String galletas = ajustes.getString("galletas", ""), donde = ajustes.getString("donde", "");
-        if (galletas.isEmpty() || donde.isEmpty()) { w.loadUrl(INICIO); return; }
-        for (String g : galletas.split("; ")) CookieManager.getInstance().setCookie("https://" + HOST + "/", g + "; Path=/; Secure");
-        w.loadUrl(donde); // si el portal ya la cerró, la interfaz manda al inicio de sesión
-    }
-
-    private void guardarSesion() {
-        WebView w = ventanas.peek();
-        String donde = w == null ? null : w.getUrl();
-        SharedPreferences.Editor e = ajustes.edit();
-        if (!ajustes.getBoolean("recordar", false)) e.remove("galletas").remove("donde");
-        else if (donde != null && esCampus(Uri.parse(donde)) && !donde.matches(".*(login|logueo)\\.jsp.*")) {
-            String galletas = CookieManager.getInstance().getCookie(donde);
-            if (galletas != null) e.putString("galletas", galletas).putString("donde", donde);
-        } else e.remove("galletas").remove("donde");
-        e.apply();
     }
 
     /** Quita la pantalla de carga y solo entonces busca versiones nuevas. */
@@ -184,6 +164,7 @@ public class MainActivity extends Activity {
                         });
                         return;
                     }
+                    if (o.has("sesion")) { sesion.anotar(o.getString("sesion"), o.optBoolean("marco")); return; }
                     if (o.has("dibujada")) { mostrar(v); return; }
                     if (o.has("mensaje")) { Toast.makeText(this, o.getString("mensaje"), Toast.LENGTH_SHORT).show(); return; }
                     if (o.has("copiar")) {
@@ -192,7 +173,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                     if (o.has("actualizar")) { Actualizador.buscar(this, true); return; }
-                    ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putString("color", o.getString("color")).putString("fondo", o.getString("fondo")).apply();
+                    ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putBoolean("viva", o.optBoolean("viva", true)).putString("color", o.getString("color")).putString("fondo", o.getString("fondo")).apply();
                     pintarFondo(o.getString("color"));
                 } catch (org.json.JSONException ignorado) { }
             });
@@ -259,10 +240,15 @@ public class MainActivity extends Activity {
     }
 
     private class Cliente extends WebViewClient {
-        /** Las fuentes de la interfaz salen de la app, no de internet. */
+        /** Las fuentes de la interfaz y el marco para retomar la sesión salen de la app, no de internet. */
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             String p = String.valueOf(r.getUrl().getPath());
-            if (!esCampus(r.getUrl()) || !p.matches("/uniatlantico/uax-fuentes/[a-z]+\\.woff2")) return null;
+            if (!esCampus(r.getUrl())) return null;
+            sesion.visita(r.getUrl());
+            String marco = r.isForMainFrame() ? sesion.marco(r.getUrl()) : null;
+            if (marco != null) return new WebResourceResponse("text/html", "UTF-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"),
+                    new java.io.ByteArrayInputStream(marco.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            if (!p.matches("/uniatlantico/uax-fuentes/[a-z]+\\.woff2")) return null;
             try {
                 return new WebResourceResponse("font/woff2", null, 200, "OK", Collections.singletonMap("Cache-Control", "max-age=31536000"),
                         getAssets().open("fuentes/" + p.substring(p.lastIndexOf('/') + 1)));
@@ -345,8 +331,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
-        ajustes.edit().putLong("uso", System.currentTimeMillis()).apply();
-        guardarSesion();
+        sesion.guardar();
         CookieManager.getInstance().flush();
     }
 

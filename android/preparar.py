@@ -21,7 +21,7 @@ const velo = document.createElement('style'); velo.textContent = {json.dumps(t('
 for (const k of ['alert', 'confirm']) {{ const f = window[k]; window[k] = (m) => f.call(window, UAX.reparar(String(m ?? ''))); }} // repone tildes perdidas
 UAX.nativo = (o) => globalThis.UAXNativo?.postMessage(JSON.stringify(o));
 if (window === top && globalThis.UAXNativo) {{
-  const contar = async () => {{ const a = await UAX.leer(); UAXNativo.postMessage(JSON.stringify({{ recordar: a.recordar, color: (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).cab, fondo: (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).fondo }})); }};
+  const contar = async () => {{ const a = await UAX.leer(); UAXNativo.postMessage(JSON.stringify({{ recordar: a.recordar, viva: a.viva, color: (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).cab, fondo: (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).fondo }})); }};
   UAX.api.storage.onChanged.addListener(contar); contar();
 }}
 {t('app.js')}

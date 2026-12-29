@@ -43,6 +43,10 @@ node pruebas/tamanos.mjs <carpeta>          # 16 pantallas, del celular pequeño
 
 Antes de `app`, `app-real` y `tamanos.mjs` hay que correr `python android/preparar.py`.
 
+### La sesión al cerrar la app
+
+`pruebas/portal.mjs` imita el recorrido de entrada del portal (marco, formulario y cookies por carpeta) y sirve de proxy HTTPS para un Android virtual. `android/probar-sesion.sh` lo usa con el APK de desarrollo: entra, cierra la app de varias formas y revisa que siga adentro. Corre en GitHub Actions al lanzar «Compilar app» a mano.
+
 Cuando aparezca una página que se lee mal, agrega su estructura a `pruebas/paginas` con datos falsos y corrige el lector contra ella. Nunca subas una página real: trae nombre, documento y notas de alguien.
 
 ## Publicar una versión
