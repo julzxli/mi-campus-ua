@@ -1,6 +1,6 @@
 # La sesión sigue al cerrar la app, en un Android virtual con el portal de mentira (pruebas/portal.mjs). Uso: probar-sesion.sh <apk debug>
 set -eE; P=co.micampus.ua; W=localhost:8899; mkdir -p pantallas; exec > >(tee pantallas/sesion.txt) 2>&1
-trap 'echo "::error title=sesion, línea $LINENO::$BASH_COMMAND | $(tail -4 pantallas/sesion.txt | tr "\n" " ")"' ERR
+trap 'echo "::error title=sesion, línea $LINENO::$BASH_COMMAND | red: $(curl -s $W/conexiones | tail -c 600) | $(adb logcat -d | grep -iE 'chromium|cr_|cert' | tail -5 | cut -c1-200 | tr "\n" " ") | $(tail -4 pantallas/sesion.txt | tr "\n" " ")"' ERR
 node pruebas/portal.mjs 8899 pantallas/autoridad.pem & SRV=$!
 fin() { adb uninstall $P || true; adb shell settings put global http_proxy :0 || true; kill $SRV || true; }; trap fin EXIT
 for i in $(seq 20); do curl -s $W/registro >/dev/null && break; sleep 1; done

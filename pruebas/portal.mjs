@@ -1,7 +1,7 @@
 // Portal de mentira para probar la sesión en un Android virtual: node pruebas/portal.mjs <puerto> [dónde dejar el certificado]
 // Imita lo que se ve del portal real sin entrar: la cookie va atada a su carpeta, el inicio vive en un marco
 // y volver a pedir el marco vuelve a pedir usuario y contraseña. Los datos son inventados.
-// Se usa como proxy HTTPS del Android virtual. En el mismo puerto: /registro, /caducar (el portal olvida las sesiones) y /solo (entra sin teclear).
+// Se usa como proxy HTTPS del Android virtual. En el mismo puerto: /registro, /conexiones, /caducar (el portal olvida las sesiones) y /solo (entra sin teclear).
 import http from 'node:http'; import https from 'node:https'; import net from 'node:net'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { execFileSync } from 'node:child_process'; import { randomBytes } from 'node:crypto'; import { fileURLToPath } from 'node:url';
 const puerto = +(process.argv[2] ?? 8899), aqui = path.dirname(fileURLToPath(import.meta.url)), t = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-'));
@@ -11,11 +11,11 @@ openssl('req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=campusit.uniatlant
 fs.writeFileSync(t + '/ext', 'subjectAltName=DNS:campusit.uniatlantico.edu.co,DNS:www.uniatlantico.edu.co\nextendedKeyUsage=serverAuth\n');
 openssl('x509', '-req', '-in', 'pedido', '-CA', 'autoridad.pem', '-CAkey', 'ak', '-CAcreateserial', '-days', '2', '-extfile', 'ext', '-out', 'c');
 if (process.argv[3]) fs.copyFileSync(t + '/autoridad.pem', process.argv[3]);
-const V = '/uniatlantico/hermesoft/vortal/', A = '/uniatlantico/academusoft/academicoEstudiante/', dentro = new Set(); let registro = [], solo = false;
+const V = '/uniatlantico/hermesoft/vortal/', A = '/uniatlantico/academusoft/academicoEstudiante/', dentro = new Set(); let registro = [], conexiones = [], solo = false;
 const pagina = (n) => fs.readFileSync(path.join(aqui, 'paginas', n), 'utf8');
 const portal = https.createServer({ key: fs.readFileSync(t + '/k'), cert: fs.readFileSync(t + '/c') }, (q, r) => {
   const u = new URL(q.url, 'https://' + q.headers.host), c = (q.headers.cookie ?? '').split('; ').filter((x) => x.startsWith('JSESSIONID=')).map((x) => x.slice(11))[0];
-  if (u.hostname.startsWith('www.')) return r.writeHead(200, { 'content-type': 'text/html' }).end('<html><body>web</body></html>');
+  if (u.hostname.startsWith('www.')) return conexiones.push('web'), r.writeHead(200, { 'content-type': 'text/html' }).end('<html><body>web</body></html>');
   const raiz = u.pathname.startsWith(V) ? V : u.pathname.startsWith(A) ? A : null, n = path.basename(u.pathname); if (!raiz) return r.writeHead(404).end();
   let id = c?.startsWith(raiz === V ? 'V' : 'A') ? c : null; const cab = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' };
   if (!id || !dentro.has(id) && n !== 'val_user.jsp') { id ??= (raiz === V ? 'V' : 'A') + randomBytes(8).toString('hex'); cab['set-cookie'] = `JSESSIONID=${id}; Path=${raiz.slice(0, -1)}; Secure; HttpOnly`; }
@@ -27,8 +27,9 @@ const portal = https.createServer({ key: fs.readFileSync(t + '/k'), cert: fs.rea
   if (n === 'index.jsp') return si ? da(pagina('campus-real.html')) : va('../valida.jsp');
   if (n === 'valida.jsp') return da('<html><body><p>El Sistema detecta que su sesión ha finalizado</p></body></html>');
   if (n.endsWith('.jsp')) da(''); else r.writeHead(404).end();
-}).listen(0, '127.0.0.1');
+}).on('tlsClientError', (x) => conexiones.push('TLS: ' + x.code)).listen(0, '127.0.0.1');
 http.createServer((q, r) => {
+  if (q.url === '/conexiones') return r.end(conexiones.join(' ') + '\n');
   if (q.url === '/caducar') dentro.clear(); if (q.url.startsWith('/solo')) solo = q.url === '/solo?1';
   r.end(registro.join('\n') + '\n'); if (q.url !== '/registro') registro = [];
-}).on('connect', (q, s) => { if (!/^(campusit|www)\.uniatlantico\.edu\.co:443$/.test(q.url)) return s.end('HTTP/1.1 403 No\r\n\r\n'); const d = net.connect(portal.address().port, '127.0.0.1', () => { s.write('HTTP/1.1 200 OK\r\n\r\n'); s.pipe(d).pipe(s); }); d.on('error', () => s.destroy()); s.on('error', () => d.destroy()); }).listen(puerto, '127.0.0.1');
+}).on('connect', (q, s) => { conexiones.push(q.url); if (!/^(campusit|www)\.uniatlantico\.edu\.co:443$/.test(q.url)) return s.end('HTTP/1.1 403 No\r\n\r\n'); const d = net.connect(portal.address().port, '127.0.0.1', () => { s.write('HTTP/1.1 200 OK\r\n\r\n'); s.pipe(d).pipe(s); }); d.on('error', () => s.destroy()); s.on('error', () => d.destroy()); }).listen(puerto, '127.0.0.1');
