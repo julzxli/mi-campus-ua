@@ -5,7 +5,7 @@ const D = path.join(H, 'tam'); fs.rmSync(D, { recursive: true, force: true }); f
 const guion = fs.readFileSync(path.join(aqui, '../android/app/src/main/assets/campus.js'), 'utf8');
 const srv = http.createServer((q, r) => { const n = path.basename(q.url.split('?')[0]), f = path.join(aqui, n.endsWith('.woff2') ? '../src/fuentes' : 'paginas', n); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': f.endsWith('svg') ? 'image/svg+xml' : 'text/html; charset=utf-8' }).end(fs.readFileSync(f)); });
 await new Promise((r) => srv.listen(0, r)); const B = `http://localhost:${srv.address().port}/`;
-const nav = await pp.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+const nav = await pp.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: process.env.CHROME ? ['--no-sandbox'] : [] });
 const CASOS = [[280, 653, 3, 1], [320, 568, 2, 1], [320, 640, 1.5, 1.3], [360, 740, 3, 1], [360, 740, 3, 1.5], [393, 851, 2.75, 1], [412, 915, 2.6, 1.3], [480, 960, 2, 1], [600, 960, 1.5, 1], [740, 360, 3, 1], [800, 1280, 1.5, 1], [840, 1200, 2, 1.3], [1024, 768, 1, 1], [360, 800, 3, 2], [280, 653, 3, 1.3], [411, 731, 2.6, .85]];
 const medir = () => { const r = document.querySelector('uax-app')?.shadowRoot, m = []; if (!r) return ['sin app']; if (Math.abs(visualViewport.scale - 1) > .01) m.push('escala ' + visualViewport.scale);
   const sel = '.mod,.ren,.puerta,.cl,.def,.cortes>div,.est,.monto,.enc,.btn,.carta,.fila,.nav button,.item,.ent,.seg button,.tema,.dias button,.saludo,.cab,.kv>div,.par,.bl,.caja';
@@ -52,11 +52,13 @@ let mal = 0; const dormir = (t) => new Promise((r) => setTimeout(r, t));
 }
 await Promise.all([0, 1, 2, 3].map(async (k) => { for (const [i, [w, h, d, l]] of CASOS.entries()) { if (i % 4 !== k) continue;
   const c = await nav.createBrowserContext(), p = await c.newPage(); await p.setViewport({ width: w, height: h, deviceScaleFactor: d, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument(`globalThis.__uaxPrueba=1;globalThis.__uaxEscala=${l};` + guion);
-  for (const pag of ['campus', 'campus-real', 'academico', 'horario', 'matricula', 'notas', 'datos', 'ajustes', 'marcos']) {
-    await p.goto(B + (pag === 'ajustes' ? 'campus' : pag) + '.html'); await dormir(350); let f = p.mainFrame();
+  for (const pag of ['campus', 'campus-real', 'academico', 'horario', 'matricula', 'notas', 'datos', 'ajustes', 'recordatorios', 'marcos']) {
+    await p.goto(B + (['ajustes', 'recordatorios'].includes(pag) ? 'campus' : pag) + '.html'); await dormir(350); let f = p.mainFrame();
     if (pag === 'ajustes') { await f.evaluate(() => [...document.querySelector('uax-app').shadowRoot.querySelectorAll('button')].find((b) => /Cambiar apariencia/.test(b.innerText)).click()); await dormir(150); }
+    if (pag === 'recordatorios') { await f.evaluate(() => { const D = Date.now(); localStorage.setItem('mi-campus:horarioU', JSON.stringify({ leido: D, clases: [{ dia: 1, ini: 391, fin: 510, materia: 'X', salon: '' }] })); localStorage.setItem('mi-campus:avisos', JSON.stringify({ clases: true, antes: 15, propios: [{ id: 'a', titulo: 'Entrega del proyecto de administración financiera', fecha: D + 9e7, antes: 0 }] })); }); await p.reload(); await dormir(350); f = p.mainFrame();
+      await f.evaluate(() => [...document.querySelector('uax-app').shadowRoot.querySelectorAll('button')].find((b) => /Recordatorios/.test(b.innerText)).click()); await dormir(150); }
     if (pag === 'marcos') f = p.frames().find((x) => x.url().includes('campus.html'));
     const m = await f.evaluate(medir); if (m.length) { mal++; console.log(`${w}x${h} letra ${l} ${pag}: ${m.join(' | ')}`); }
-    if (['campus-real', 'academico', 'horario', 'matricula', 'notas', 'ajustes'].includes(pag)) await p.screenshot({ path: path.join(D, `${pag}-${w}x${h}-${l}.png`) });
+    if (['campus-real', 'academico', 'horario', 'matricula', 'notas', 'ajustes', 'recordatorios'].includes(pag)) await p.screenshot({ path: path.join(D, `${pag}-${w}x${h}-${l}.png`) });
   } await c.close(); } }));
 await nav.close(); srv.close(); console.log(mal ? mal + ' con problemas' : 'TODO BIEN'); process.exit(mal ? 1 : 0);

@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
     static final String INICIO = WEB + "#mi-campus";
     static final String PASO = "if (window === top && location.hash === '#mi-campus') location.replace('" + ENTRADA + "');";
     static final Set<String> ORIGEN = Collections.singleton("https://" + HOST);
-    private static final int ARCHIVO = 7;
+    private static final int ARCHIVO = 7, AVISOS = 8;
     private static final long DOCE_HORAS = 12 * 3600_000L;
 
     private final Deque<WebView> ventanas = new ArrayDeque<>();
@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private float letra = 1;
     private Carga carga;
     private View avance;
+    private androidx.webkit.JavaScriptReplyProxy esperaAvisos;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -192,6 +193,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                     if (o.has("actualizar")) { Actualizador.buscar(this, true); return; }
+                    if (atender(o, resp)) return;
                     ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putString("color", o.getString("color")).putString("fondo", o.getString("fondo")).apply();
                     pintarFondo(o.getString("color"));
                 } catch (org.json.JSONException ignorado) { }
@@ -212,6 +214,34 @@ public class MainActivity extends Activity {
         }
         ventanas.push(w);
         return w;
+    }
+
+    /** Excel y recordatorios: lo que la interfaz no puede hacer sola. Devuelve false si el mensaje es de otra cosa. */
+    private boolean atender(JSONObject o, androidx.webkit.JavaScriptReplyProxy resp) throws org.json.JSONException {
+        if (o.has("guardar")) {
+            JSONObject g = o.getJSONObject("guardar");
+            resp.postMessage("{\"guardado\":" + Archivos.guardar(this, g.getString("nombre"), g.getString("datos")) + "}");
+        } else if (o.has("abrirArchivo")) Archivos.abrir(this, false);
+        else if (o.has("compartirArchivo")) Archivos.abrir(this, true);
+        else if (o.has("recordatorios")) Recordatorios.guardar(this, o.getJSONArray("recordatorios"));
+        else if (o.has("probarAviso")) Recordatorios.probar(this);
+        else if (o.has("estadoAvisos")) decirAvisos(resp);
+        else if (o.has("pedirAvisos")) {
+            esperaAvisos = resp;
+            if (android.os.Build.VERSION.SDK_INT >= 33 && !Recordatorios.permitidas(this)) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, AVISOS);
+            else decirAvisos(resp);
+        } else if (o.has("ajustesAvisos")) startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        else return false;
+        return true;
+    }
+
+    private void decirAvisos(androidx.webkit.JavaScriptReplyProxy resp) { resp.postMessage("{\"avisos\":" + Recordatorios.permitidas(this) + "}"); }
+
+    @Override public void onRequestPermissionsResult(int cod, String[] permisos, int[] res) {
+        super.onRequestPermissionsResult(cod, permisos, res);
+        if (cod != AVISOS || esperaAvisos == null) return;
+        decirAvisos(esperaAvisos);
+        esperaAvisos = null;
     }
 
     private void mostrar(WebView w) {

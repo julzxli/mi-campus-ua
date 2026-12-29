@@ -10,7 +10,7 @@ fs.writeFileSync(ext + '/manifest.json', JSON.stringify(m));
 const srv = http.createServer((q, r) => { const n = path.basename(q.url.split('?')[0]), f = path.join(aqui, n.endsWith('.woff2') ? '../src/fuentes' : 'paginas', n); if (!fs.existsSync(f)) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': f.endsWith('svg') ? 'image/svg+xml' : 'text/html; charset=utf-8' }).end(fs.readFileSync(f)); });
 await new Promise((r) => srv.listen(0, r)); const B = `http://localhost:${srv.address().port}/`;
 const app = modo.startsWith('app'), real = modo.endsWith('real');
-const nav = await pp.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, pipe: true, enableExtensions: true });
+const nav = await pp.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, pipe: true, args: process.env.CHROME ? ['--no-sandbox'] : [], enableExtensions: true });
 let mal = 0; const ok = (n, v, x = '') => { if (!v) mal++; console.log(v ? 'OK  ' : 'MAL ', n, v ? '' : x); };
 const dormir = (t) => new Promise((r) => setTimeout(r, t));
 const S = 'document.querySelector("uax-app")?.shadowRoot';

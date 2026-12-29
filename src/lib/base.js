@@ -37,6 +37,8 @@ const TRAZOS = {
   salir: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9',
   abrir: 'M9 5l7 7-7 7',
   ojo: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  campana: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  descargar: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   camara: 'M4 8h4l1.5-3h5L16 8h4v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'
 };
 UAX.icono = (n) => {
