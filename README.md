@@ -1,4 +1,4 @@
-![Mi Campus UA: horario, inicio y notas en tres celulares](docs/portada.png)
+![Mi Campus UA: semana, inicio y notas en tres celulares](docs/portada.png)
 
 [![Versión](https://img.shields.io/github/v/release/julzxli/mi-campus-ua?label=versi%C3%B3n&color=0b3a78)](https://github.com/julzxli/mi-campus-ua/releases/latest)
 [![Compilación](https://img.shields.io/github/actions/workflow/status/julzxli/mi-campus-ua/compilar.yml?branch=main&label=compilaci%C3%B3n)](https://github.com/julzxli/mi-campus-ua/actions)
@@ -14,19 +14,22 @@ Mi Campus UA abre ese mismo portal, lee lo que trae cada página y lo vuelve a d
 
 ## Cómo se ve
 
-<img src="docs/demo.gif" width="270" align="right" alt="Recorrido por el inicio, el horario, los pagos y el cambio de tema">
+<img src="docs/demo.gif" width="270" align="right" alt="Recorrido por Hoy, Semana, Notas, Todo y el cambio de tema">
 
-- **Horario** por días, con las horas libres entre clases.
-- **Notas** en tarjetas, con la definitiva a la vista y lo perdido en rojo.
+- **Hoy** te dice qué clase sigue, en qué salón y cuánto falta.
+- **Semana** completa por horas; al tocar un día se ven los detalles y los huecos.
+- **Notas** con promedio ponderado, barras y una raya en 3.0. El semáforo calcula cuánto te falta en cada materia, y todo se puede bajar a un Excel con fórmulas.
+- **Todo** lo demás del portal, en tres grupos y con buscador.
+- **Recordatorios** de clases, parciales y entregas, con notificaciones de la propia app.
 - **Pagos** con el valor y el estado de cada liquidación.
-- **Seis temas** con una escena que reacciona al tocarla.
+- **Ocho temas**, cada uno con su paisaje, sus formas y su versión de noche.
 - **Ocho opciones de letra**, tres tamaños y foto de perfil.
 
 Todo lo que ajustas se guarda en tu dispositivo.
 
 <br clear="right">
 
-![Los seis temas: UA, Rosa, Osito, Noche, Caribe y Lavanda](docs/temas.png)
+![Los ocho temas: UA, Rosa, Osito, Noche, Caribe, Lavanda, Tablero y Gatito](docs/temas.png)
 
 La misma tabla de notas en un celular, antes y después. A la derecha, los pagos. La primera imagen es la réplica del portal que usamos en las pruebas, y los datos de todas las capturas son inventados.
 
@@ -77,7 +80,7 @@ En Android esto corre en un `WebView`, con el código inyectado antes de que car
 ## Tu cuenta y tus datos
 
 - La contraseña se escribe en el formulario original de la universidad. La app no la lee ni la guarda.
-- El tema, la letra, la foto y el apodo se quedan en tu dispositivo.
+- El tema, la letra, la foto, el apodo, el horario y los recordatorios se quedan en tu dispositivo. Las notas solo salen de la página si descargas el Excel; el promedio y la deuda que ves en Hoy se olvidan al terminar la sesión.
 - No hay analítica ni anuncios. Aparte de la universidad, la app solo consulta GitHub para buscar versiones nuevas.
 - Antes de instalar una actualización, la app compara el SHA-256 del archivo con el que publica GitHub.
 - "Recordar al cerrar el navegador" viene apagado. Si lo activas, la sesión puede durar hasta 12 horas; no lo hagas en un equipo compartido.
@@ -96,6 +99,8 @@ En Android esto corre en un `WebView`, con el código inyectado antes de que car
 |---|---|
 | `src/lib/lector.js` | Convierte cada página del portal en datos |
 | `src/app.js` | Dibuja la interfaz y devuelve los clics al portal |
+| `src/lib/academico.js`, `excel.js` | Horario, cálculo de notas y el `.xlsx`, sin librerías |
+| `src/lib/recordatorios.js` | Panel de recordatorios; las alarmas están en `Recordatorios.java` |
 | `src/lib/temas.js`, `escenas.js` | Colores, fuentes y escenas animadas |
 | `src/puente.js`, `entrada.js` | Lo que tiene que correr dentro de la página |
 | `android/` | La app: `WebView`, ventanas, descargas y actualizaciones |

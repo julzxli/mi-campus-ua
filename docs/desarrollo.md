@@ -30,7 +30,7 @@ gradle assembleRelease
 
 ## Pruebas
 
-Las pruebas abren Chrome con réplicas del portal (`pruebas/paginas`) y revisan la interfaz. Los datos son inventados. La ruta de Chrome está escrita para Windows en ambos archivos.
+Las pruebas abren Chrome con réplicas del portal (`pruebas/paginas`) y revisan la interfaz. Los datos son inventados. Por defecto usan el Chrome de Windows; para otra ruta, define la variable `CHROME`.
 
 Instala `puppeteer-core` en una carpeta aparte y pásala como primer argumento:
 
@@ -38,10 +38,12 @@ Instala `puppeteer-core` en una carpeta aparte y pásala como primer argumento:
 node pruebas/probar.mjs <carpeta> local     # la extensión con páginas de prueba
 node pruebas/probar.mjs <carpeta> app       # el código de la app con las mismas páginas
 node pruebas/probar.mjs <carpeta> app-real  # llega hasta el login real, sin entrar
+node pruebas/avisos.mjs <carpeta>           # Excel y recordatorios, con un Android simulado
+node pruebas/calculos.mjs                   # cálculo de notas y armado del Excel; no usa navegador
 node pruebas/tamanos.mjs <carpeta>          # 16 pantallas, del celular pequeño a la tableta
 ```
 
-Antes de `app`, `app-real` y `tamanos.mjs` hay que correr `python android/preparar.py`.
+Antes de `app`, `app-real`, `avisos.mjs` y `tamanos.mjs` hay que correr `python android/preparar.py`.
 
 ### La sesión al cerrar la app
 
