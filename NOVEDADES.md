@@ -1,5 +1,4 @@
-La sesión ya no se pierde al cerrar la app.
+Corrige la pantalla que se quedaba trabada cuando la sesión vencía.
 
-- Al volver a abrirla entras directo a tu inicio, sin escribir otra vez usuario y contraseña.
-- Si pasa mucho tiempo y el portal cierra la sesión, la app te pide entrar de nuevo.
-- Si es la primera vez que instalas esta versión, entra una vez para que quede guardada.
+- Si el portal cierra tu sesión mientras la app está cerrada, al abrirla vas directo al formulario de entrada. Antes salía un aviso del portal y el botón «Cerrar» no hacía nada.
+- Si la sesión sigue viva, entras directo a tu inicio, como en la 1.6.1.
