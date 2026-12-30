@@ -53,7 +53,10 @@ public class MainActivity extends Activity {
     static final String INICIO = WEB + "#mi-campus";
     static final String PASO = "if (window === top && location.hash === '#mi-campus') location.replace('" + ENTRADA + "');";
     static final Set<String> ORIGEN = Collections.singleton("https://" + HOST);
-    private static final int ARCHIVO = 7, AVISOS = 8, UBICACION = 9;
+    /** Fondos, separadores y logos de Academusoft: la interfaz no los muestra (lector.js los salta), así que no se descargan. */
+    private static final java.util.regex.Pattern ADORNOS = java.util.regex.Pattern.compile("^/uniatlantico/academusoft/.*(trans|blank|spacer|_sep|sep_|_cab|_cen|_log|fondo|logo|banner)[^/]*\\.(gif|png|jpe?g)$|/favicon\\.ico$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final byte[] VACIA = android.util.Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", android.util.Base64.DEFAULT);
+    private static final int ARCHIVO = 7, AVISOS = 8, UBICACION = 9, BIENVENIDA = 10;
     private static final long DOCE_HORAS = 12 * 3600_000L;
 
     private final Deque<WebView> ventanas = new ArrayDeque<>();
@@ -77,7 +80,7 @@ public class MainActivity extends Activity {
     private int[] bordes = new int[4];
     private int teclado;
     private final java.util.Map<WebView, androidx.webkit.ScriptHandler> guiones = new java.util.WeakHashMap<>();
-    private androidx.webkit.JavaScriptReplyProxy esperaAvisos;
+    private androidx.webkit.JavaScriptReplyProxy esperaAvisos, esperaPermisos;
     private Ubicacion ubicacion;
 
     @Override protected void onCreate(Bundle b) {
@@ -98,6 +101,7 @@ public class MainActivity extends Activity {
         letra = Math.max(0.85f, Math.min(2f, getResources().getConfiguration().fontScale));
         interfaz = "globalThis.__uaxEscala=" + letra + ";\n" + leer("campus.js");
         interfaz = "globalThis.__uaxVersion='" + BuildConfig.VERSION_NAME + "';\n" + interfaz;
+        if (reciente()) interfaz = "globalThis.__uaxNueva=true;\n" + interfaz;
         WebView principal = nuevaVentana();
         avance = new View(this);
         avance.setBackgroundColor(Carga.NARANJA);
@@ -323,7 +327,8 @@ public class MainActivity extends Activity {
                     }
                     if (o.has("actualizar")) { Actualizador.buscar(this, true); return; }
                     if (atender(o, resp)) return;
-                    ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putBoolean("viva", o.optBoolean("viva", true)).putString("color", o.getString("color")).putString("fondo", o.getString("fondo")).apply();
+                    ajustes.edit().putBoolean("recordar", o.getBoolean("recordar")).putBoolean("viva", o.optBoolean("viva", true)).putString("color", o.getString("color")).putString("fondo", o.getString("fondo"))
+                            .putString("panel", o.optString("panel")).putInt("radio", o.optInt("radio", 16)).apply();
                     pintarFondo(o.getString("color"));
                 } catch (org.json.JSONException ignorado) { }
             });
@@ -359,8 +364,35 @@ public class MainActivity extends Activity {
         } else if (o.has("ajustesUbicacion")) Ubicacion.ajustes(this, o.getString("ajustesUbicacion"));
         else if (o.has("cuenta")) atenderCuenta(o, resp);
         else if (o.has("segundoPlano")) segundoPlano();
+        else if (o.has("permisos")) {
+            esperaPermisos = resp;
+            if ("pedir".equals(o.getString("permisos"))) pedirPermisos(); else decirPermisos();
+        }
         else return false;
         return true;
+    }
+
+    /** ¿Es la primera instalación? Al actualizar, las dos fechas dejan de coincidir. */
+    private boolean reciente() {
+        try {
+            android.content.pm.PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return p.firstInstallTime == p.lastUpdateTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; }
+    }
+
+    /** El anuncio de permisos de la primera vez: primero notificaciones y ubicación juntas, después el ahorro de batería. */
+    private void pedirPermisos() {
+        java.util.List<String> faltan = new java.util.ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33 && !Recordatorios.permitidas(this)) faltan.add(android.Manifest.permission.POST_NOTIFICATIONS);
+        if (!ubicacion.permitida()) java.util.Collections.addAll(faltan, Ubicacion.PERMISOS);
+        if (faltan.isEmpty()) pedirBateria(); else requestPermissions(faltan.toArray(new String[0]), BIENVENIDA);
+    }
+
+    private boolean sinFreno() { return getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()); }
+    private void pedirBateria() { if (sinFreno()) decirPermisos(); else segundoPlano(); }
+
+    private void decirPermisos() {
+        if (esperaPermisos != null) esperaPermisos.postMessage("{\"permisos\":{\"avisos\":" + Recordatorios.permitidas(this) + ",\"ubicacion\":" + ubicacion.permitida() + ",\"bateria\":" + sinFreno() + "}}");
     }
 
     private void atenderCuenta(JSONObject o, androidx.webkit.JavaScriptReplyProxy resp) throws org.json.JSONException {
@@ -384,6 +416,7 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int cod, String[] permisos, int[] res) {
         super.onRequestPermissionsResult(cod, permisos, res);
+        if (cod == BIENVENIDA) { pedirBateria(); return; }
         if (cod == UBICACION) { ubicacion.respondido(); return; }
         if (cod != AVISOS || esperaAvisos == null) return;
         decirAvisos(esperaAvisos);
@@ -444,6 +477,7 @@ public class MainActivity extends Activity {
             String marco = "GET".equals(r.getMethod()) ? sesion.marco(r.getUrl()) : null;
             if (marco != null) return new WebResourceResponse("text/html", "UTF-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"),
                     new java.io.ByteArrayInputStream(marco.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            if (ADORNOS.matcher(p).find()) return new WebResourceResponse("image/gif", null, 200, "OK", Collections.singletonMap("Cache-Control", "max-age=31536000"), new java.io.ByteArrayInputStream(VACIA));
             if (!p.matches("/uniatlantico/uax-fuentes/[a-z]+\\.(woff2|webp)")) return null;
             try {
                 return new WebResourceResponse(p.endsWith("webp") ? "image/webp" : "font/woff2", null, 200, "OK", Collections.singletonMap("Cache-Control", "max-age=31536000"),
@@ -469,7 +503,8 @@ public class MainActivity extends Activity {
         }
 
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-            if (!r.isForMainFrame()) return;
+            // Al retomar la sesión, la dirección de arriba la responde la app y quien falla es un marco de adentro.
+            if (!r.isForMainFrame() && !(esCampus(r.getUrl()) && String.valueOf(r.getUrl().getPath()).matches(Sesion.CAMPUS + "/miVortal/(miVortal_gen|inicioSeguro|index)\\.jsp"))) return;
             terminarCarga();
             String h = "<meta name=uax-sin-red><meta name=viewport content='width=device-width'><style>body{font:17px/1.5 sans-serif;background:#f3f6fb;color:#14233b;padding:28px}a{display:inline-block;background:#0b3a78;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:bold}</style>"
                     + "<h2>No se pudo abrir la página</h2><p>Revisa tu conexión. Si tienes internet, puede que la página de la universidad esté caída.</p><a href='" + INICIO + "'>Reintentar</a> <p><a href='" + ENTRADA + "'>Ir directo al Campus</a></p>";
@@ -526,6 +561,11 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @android.annotation.SuppressLint("MissingSuperCall")
     @Override public void onBackPressed() { atras(); } // Android 12 o menor
+
+    @Override protected void onResume() {
+        super.onResume();
+        decirPermisos(); // al volver de los diálogos de Android
+    }
 
     @Override protected void onPause() {
         super.onPause();

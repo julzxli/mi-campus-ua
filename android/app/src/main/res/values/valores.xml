@@ -11,4 +11,8 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
     <style name="Tema" parent="Base" />
+    <style name="Hoja">
+        <item name="android:windowEnterAnimation">@anim/sube</item>
+        <item name="android:windowExitAnimation">@anim/baja</item>
+    </style>
 </resources>
