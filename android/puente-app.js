@@ -4,7 +4,7 @@ const UAX_API = (() => {
   const P = 'mi-campus:', oyentes = [];
   const lee = (k) => { try { const v = localStorage.getItem(P + k); return v == null ? undefined : JSON.parse(v); } catch { return undefined; } };
   const avisar = (ch) => oyentes.forEach((f) => f(ch, 'local'));
-  addEventListener('storage', (e) => { if (e.key?.startsWith(P)) avisar({ [e.key.slice(P.length)]: { newValue: e.newValue == null ? undefined : JSON.parse(e.newValue) } }); });
+  addEventListener('storage', (e) => { if (e.key?.startsWith(P)) avisar({ [e.key.slice(P.length)]: { get newValue() { return e.newValue == null ? undefined : JSON.parse(e.newValue); } } }); });
   return {
     storage: {
       local: {
