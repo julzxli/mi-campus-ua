@@ -39,17 +39,23 @@ node pruebas/probar.mjs <carpeta> local     # la extensión con páginas de prue
 node pruebas/probar.mjs <carpeta> app       # el código de la app con las mismas páginas
 node pruebas/probar.mjs <carpeta> app-real  # llega hasta el login real, sin entrar
 node pruebas/avisos.mjs <carpeta>           # Excel y recordatorios, con un Android simulado
+node pruebas/atras.mjs <carpeta>            # botón atrás, también con el portal lento
+node pruebas/mapa.mjs <carpeta>             # mapa y ubicación, con un Android simulado
 node pruebas/calculos.mjs                   # cálculo de notas y armado del Excel; no usa navegador
 node pruebas/tamanos.mjs <carpeta>          # 16 pantallas, del celular pequeño a la tableta
 ```
 
-Antes de `app`, `app-real`, `avisos.mjs` y `tamanos.mjs` hay que correr `python android/preparar.py`.
+Antes de `app`, `app-real`, `avisos.mjs`, `atras.mjs`, `mapa.mjs` y `tamanos.mjs` hay que correr `python android/preparar.py`.
 
 ### La sesión al cerrar la app
 
 `node pruebas/portal.mjs 8899` imita el recorrido de entrada del portal (marcos, formularios que se envían solos, página de carga y cookies por carpeta) y sirve de proxy HTTPS para un emulador. Sirve para entrar, cerrar la app, volver a abrirla y ver en `localhost:8899/registro` si siguió adentro o pidió entrar. El emulador debe aceptar su certificado de prueba. Como el real, devuelve a la web a quien pide `index.jsp` sin venir de `miVortal_gen.jsp`; por eso la app retoma por esa página.
 
 Cuando aparezca una página que se lee mal, agrega su estructura a `pruebas/paginas` con datos falsos y corrige el lector contra ella. Nunca subas una página real: trae nombre, documento y notas de alguien.
+
+## El mapa
+
+`src/lib/sede-norte.js` se genera con `python herramientas/mapa.py mapa.osm` a partir de un extracto de OpenStreetMap; el enlace para bajarlo está en ese archivo. Ahí también se corrigen los bloques A y C, que en OpenStreetMap están al revés, y se anotan los pisos estimados.
 
 ## Publicar una versión
 

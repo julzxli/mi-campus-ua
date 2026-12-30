@@ -21,6 +21,8 @@ const velo = document.createElement('style'); velo.textContent = {json.dumps(t('
 {t('lib/academico.js')}
 {t('lib/excel.js')}
 {t('lib/recordatorios.js')}
+{t('lib/sede-norte.js')}
+{t('lib/mapa.js')}
 for (const k of ['alert', 'confirm']) {{ const f = window[k]; window[k] = (m) => f.call(window, UAX.reparar(String(m ?? ''))); }} // repone tildes perdidas
 UAX.nativo = (o) => globalThis.UAXNativo?.postMessage(JSON.stringify(o));
 if (window === top && globalThis.UAXNativo) {{

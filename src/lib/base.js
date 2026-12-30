@@ -18,6 +18,9 @@ UAX.h = (tag, props, ...hijos) => {
 };
 
 const TRAZOS = {
+  norte: 'M12 3l5 17-5-4-5 4z',
+  punto: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v4M12 18v4M2 12h4M18 12h4',
+  edificio: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3',
   inicio: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',
   horario: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
   notas: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4',
