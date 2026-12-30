@@ -13,8 +13,8 @@ const ver = (p) => p.evaluate(`(()=>{const f=document.querySelector('[data-uax-m
 try {
   for (const pag of ['campus.html', 'ctr.html']) {
     lenta = 300; const p = await abrir(pag, true); if (pag === 'campus.html') { await dormir(2300); ok('pasa solo del Campus a Académico', p.url().endsWith('academico.html'), p.url()); } else await dormir(900);
-    ok(pag + ': mientras tanto dice que busca', (await texto(p)).includes('Buscando…'), await texto(p)); await dormir(7500); const t = await texto(p);
-    ok(pag + ': promedio y deuda sin entrar', t.includes('3.7') && /84\.500/.test(t) && !t.includes('Buscando'), t); ok(pag + ': una vez cada página y de a una', pedidas.join() === 'horario,notas,liquidacion' && maximo === 1, pedidas.join() + ' ' + maximo);
+    ok(pag + ': mientras tanto dice que busca', /Buscando…|84\.500/.test(await texto(p)), await texto(p)); await dormir(7500); const t = await texto(p);
+    ok(pag + ': promedio y deuda sin entrar', t.includes('3.7') && /84\.500/.test(t) && !t.includes('Buscando'), t); ok(pag + ': una vez cada página y de a una', /^horario,notas,liquidacion(,matricula)?$/.test(pedidas.join()) && maximo === 1, pedidas.join() + ' ' + maximo);
     ok(pag + ': sigue en Hoy', (await ver(p)).startsWith('Hoy'), await ver(p)); ok(pag + ': guarda el horario', await p.evaluate(() => JSON.parse(localStorage.getItem('mi-campus:horarioU'))?.clases.length > 0));
     const l = await p.evaluate(() => top.__m.filter((m) => m.recordatorios).pop()?.recordatorios.length); ok(pag + ': los recordatorios de clase se actualizan', l > 0, l);
     await clic(p, 'Semana'); await dormir(1300); ok(pag + ': Semana abre bien después', (await ver(p)) === 'Tu semana,horario.html', await ver(p)); await clic(p, 'Todo'); await dormir(300); await p.evaluate(`[...${S}.querySelectorAll('.carpeta')][1].click()`); await dormir(400); await clic(p, 'Liquidación'); await dormir(1300); ok(pag + ': Liquidación abre bien después', (await ver(p)) === 'Liquidación,liquidacion.html', await ver(p));

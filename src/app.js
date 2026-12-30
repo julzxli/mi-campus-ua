@@ -238,6 +238,7 @@
   // El portal deja a la vista el apartado anterior hasta que responde: mientras tanto no se muestra.
   const docDe = (m) => { try { return m?.contentDocument; } catch { return null; } };
   const pedir = (i) => {
+    if (fuera()) { dejado = null; return; } // se muestra la copia
     const m = modelo.marco; ponerCarga(!!fondo?.actual || cargando);
     if (fondo?.actual) { fondo.luego = i; dejado = { m, d: docDe(m), tarda: false }; return; } // hay una lectura a medias: lo tocado va en cuanto termine
     dejado = m && rotulos.get(m) !== i.texto ? { m, d: docDe(m), tarda: false } : null; clearTimeout(relojEspera); if (dejado) relojEspera = setTimeout(() => { if (dejado) { dejado.tarda = true; pintar(); } }, 15e3); pulsar(i.el);
@@ -252,6 +253,7 @@
   // Lo último que se abrió desde Todo; Semana y Notas ya tienen su botón.
   const ultimas = () => { try { return JSON.parse(localStorage.getItem('uax-ultimas')) ?? []; } catch { return []; } }, n9 = (i) => !/^horario$/.test(plano(i.texto)) && !deNotas(i.texto);
   const abrir = (i) => {
+    if (modelo.fuera) { hoja = null; sentido = 1; pasarA('pagina', i.texto); return pintar(); }
     quiereNotas = 0; const hijos = modelo.menu.items.some((x) => x.grupo === i.texto);
     if (i.esGrupo) { if (!i.grupo) { abierto = i.texto; hoja = 'grupo'; } if (i.grupo || !hijos) pulsar(i.el); pintar(); return; }
     // Algunos servicios traen sus opciones después de tocarlos: se espera un momento y, si no llegan, se abre la página.
@@ -268,7 +270,7 @@
   const items = () => modelo.menu?.items ?? [], notasDe = () => items().find((i) => !i.esGrupo && SEMESTRE.test(plano(i.texto)));
   const padreNotas = () => items().find((i) => /^calificaciones/.test(plano(i.texto))) ?? items().find((i) => !i.grupo && /\bnotas\b/.test(plano(i.texto)));
   const irNotas = () => {
-    const n = notasDe(), p = padreNotas(); if (n) return abrir(n); if (!p) return;
+    const n = notasDe(), p = padreNotas(); if (n) return abrir(n); if (!p) return; if (modelo.fuera) return abrir(p);
     if (items().some((x) => x.grupo === p.texto)) return abrir(p);
     const pedido = quiereNotas = Date.now(); ponerCarga(true); pulsar(p.el);
     setTimeout(() => { if (quiereNotas !== pedido) return; quiereNotas = 0; ponerCarga(false); if (items().some((x) => x.grupo === p.texto) || p.esGrupo) return abrir(p); pasarA('pagina', p.texto); pintar(); }, 2500);
@@ -279,20 +281,22 @@
   // Cada marco anota lo suyo (ver anotar). Se hace una vez por apertura y se detiene mientras el estudiante usa otra pantalla.
   let pasando = false; // del Campus a Académico: la pantalla de carga sigue puesta
   let fondo = null; // { cola, actual: { k, texto, m }, luego: lo que se tocó mientras tanto, reloj }
-  const PASOS = [['horario', () => items().find((x) => /^horario$/.test(plano(x.texto)))], ['notas', () => notasDe()], ['pagos', () => items().find((x) => /^liquidacion|^pagos?$/.test(plano(x.texto)))]];
+  const PASOS = [['horario', () => items().find((x) => /^horario$/.test(plano(x.texto)))], ['notas', () => notasDe()], ['pagos', () => items().find((x) => /^liquidacion|^pagos?$/.test(plano(x.texto)))],
+    // Lo demás que solo se consulta va al final y se renueva cada doce horas.
+    ...[/^deudas?$/, /^consultar matricula$/, /^consultar pensum$/].map((re) => [re.source, () => items().find((x) => re.test(plano(x.texto)) && !(Date.now() - copias[x.texto]?.cuando < 12 * 3600e3))])];
   const unaVez = (k) => { try { if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, 1); return true; } catch { return false; } };
   function ponerseAlDia() {
-    if (!UAX.enApp || !principal || !a.on) return;
+    if (!UAX.enApp || !principal || !a.on || fuera()) return;
     if (modelo.tipo === 'login') sessionStorage.removeItem('uax-pasa');
     else if (modelo.tipo === 'campus') { const p = modelo.apps.find((x) => /^academico estudiante/.test(plano(x.texto))); if (p && unaVez('uax-pasa')) { pasando = true; setTimeout(() => pulsar(p.el), 300); setTimeout(() => { pasando = false; pintar(); }, 9e3); } }
-    else if (modelo.tipo === 'academico' && !fondo && items().length && unaVez('uax-dia')) { fondo = { cola: [...PASOS] }; setTimeout(leerSiguiente, 600); }
+    else if (modelo.tipo === 'academico' && !fondo && items().length && unaVez('uax-dia')) { fondo = { cola: [...PASOS] }; setTimeout(leerSiguiente, 150); }
   }
   const buscando = (k) => !!fondo && !fondo.elige && (fondo.actual?.k === k || fondo.cola.some((x) => x[0] === k));
   function leerSiguiente() {
     if (!fondo || fondo.actual || fondo.elige) return;
-    if (vista !== 'inicio' || document.hidden) { setTimeout(leerSiguiente, 2000); return; }
+    if (vista !== 'inicio' || document.hidden || fuera()) { setTimeout(leerSiguiente, 2000); return; }
     const paso = fondo.cola.shift(); if (!paso) { fondo = null; pintar(); return; }
-    const [k, cual] = paso, i = cual(), padre = !i && k === 'notas' && padreNotas(), pide = (x) => { fondo.actual.texto = x.texto; pulsar(x.el); };
+    const [k, cual] = paso, i = cual(), padre = !i && k === 'notas' && padreNotas(), pide = (x) => { fondo.actual.texto = x.texto; fondo.actual.docs = [...document.querySelectorAll('iframe')].map(docDe); pulsar(x.el); };
     if (!i && !padre) return leerSiguiente();
     fondo.actual = { k }; fondo.reloj = setTimeout(leido, 12e3); pide(i || padre);
     // El portal trae las opciones de «Calificaciones» después de tocarla. Si no llegan ni abre una página, se sigue con lo demás.
@@ -300,22 +304,60 @@
     pintar();
   }
   function llegoMarco(m) { // un marco grande terminó de cargar; si es una página de paso, llegará otra
-    if (!fondo?.actual || m.matches('#seccionArbol') || m.offsetWidth <= 250) return;
+    if (!fondo?.actual || fondo.actual.leida || m.matches('#seccionArbol') || m.offsetWidth <= 250) return;
     fondo.actual.m = m; clearTimeout(fondo.reloj); fondo.reloj = setTimeout(leido, 900);
+  }
+  // La página avisa en cuanto tiene su tabla: así no se espera por imágenes ni por si llega algo más.
+  function yaLlego(e) {
+    const m = e.target; if (!fondo?.actual?.docs || fondo.actual.docs.includes(docDe(m)) || m.matches('#seccionArbol') || m.offsetWidth <= 250) return;
+    fondo.actual.m = m; fondo.actual.leida = true; clearTimeout(fondo.reloj); fondo.reloj = setTimeout(leido, 60);
   }
   function leido() {
     if (!fondo?.actual) return;
     const { m, texto } = fondo.actual, i = vista === 'pagina' && fondo.luego?.texto === actual && fondo.luego; clearTimeout(fondo.reloj); fondo.actual = fondo.luego = null;
-    if (m) { rotulos.set(m, texto); m.dataset.uaxTitulo = texto; if (!programa) UAX.guardar({ programa: { t: '', de: [] } }); } // el portal no preguntó
+    if (m) { rotulos.set(m, texto); m.dataset.uaxTitulo = texto; copiarDe(m, texto); if (!programa) UAX.guardar({ programa: { t: '', de: [] } }); } // el portal no preguntó
     conocido = true;
     if (i) { dejado = null; ponerCarga(false); if (m && texto === i.texto) modelo = leerPagina(); else pedir(i); }
-    pintar(); setTimeout(leerSiguiente, 400);
+    pintar(); setTimeout(leerSiguiente, 50);
   }
   const dato = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }; // promedio y deuda: solo mientras dura la sesión
+  // ---------- Copia para ver sin conexión ----------
+  // Cada página de consulta que se lee deja aquí sus textos: { título: { cuando, bs, prom, debe } }. Se borra al cerrar sesión o si entra otra persona.
+  // Lo que sirve para hacer trámites o tiene datos personales no se copia.
+  let copias = {};
+  const sinRed = !!document.querySelector('meta[name=uax-sin-red]'); // la página que carga la app cuando no hay conexión (MainActivity.java)
+  const fuera = () => UAX.enApp && (!!modelo?.fuera || !navigator.onLine);
+  const SIN_COPIA = /en linea|inclusion|cancelar|demanda|propuesta|practica|certific|hoja de vida|datos personales/;
+  const copiarDe = (m, t) => docDe(m)?.dispatchEvent(new CustomEvent('uax-copiar', { detail: t }));
+  async function copiar(t) { // en la página que tiene los datos; la principal le dice el título
+    if (!UAX.enApp || !t || modelo?.tipo !== 'pagina' || SIN_COPIA.test(plano(t)) || UAX.leerPrograma(modelo)) return;
+    const solo = (ps) => ps.filter((p) => p.c === 'texto').map((p) => ({ c: 'texto', texto: p.texto, ...(p.bien && { bien: true }) }));
+    const bs = UAX.podar(modelo.bloques, t, sessionStorage.getItem(recuerdo)).map((b) => (b.t === 'datos' ? { t: b.t, ancho: b.ancho, cab: b.cab.map((c) => ({ texto: c.texto, col: c.col, span: c.span })), filas: b.filas.map((f) => ({ grupo: f.grupo, tr: null, celdas: f.celdas.map(solo) })) }
+      : b.t === 'pares' ? { t: b.t, pares: b.pares.map((x) => ({ rot: x.rot, ps: solo(x.ps) })).filter((x) => x.ps.length) } : b.t === 'linea' ? { t: b.t, ps: solo(b.ps) } : b)).filter((b) => !(b.ps && !b.ps.length) && !(b.pares && !b.pares.length));
+    if (!bs.some((b) => b.t === 'pares' || b.t === 'datos' && b.filas.length) || JSON.stringify(bs).length > 4e5) return;
+    const hay = (await UAX.api.storage.local.get('copias')).copias ?? {}, { prom, debe } = cifrasDe(t);
+    await UAX.guardar({ copias: { ...hay, [t]: { cuando: Date.now(), bs, prom, debe } } }).catch(() => {}); // sin espacio
+  }
+  const guardada = (k) => Object.values(copias).filter((c) => c[k] != null).sort((x, y) => y.cuando - x.cuando)[0];
+  const cuandoFue = (t) => { const d = new Date(t); return d.toDateString() === new Date().toDateString() ? `hoy, ${d.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}` : `el ${d.toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })}`; };
+  const alConectar = () => { if (modelo.fuera) { if (vista === 'inicio') entrar(); return; } const i = vista === 'pagina' && items().find((x) => x.texto === actual); if (i && rotulos.get(modelo.marco) !== actual) pedir(i); pintar(); ponerseAlDia(); };
+  // ---------- Permisos ----------
+  // El anuncio sale una vez, en la primera instalación (Android lo dice en __uaxNueva), cuando ya se ve Hoy.
+  let saludada = true, permisos = null, pedidos = false;
+  const toca = () => UAX.enApp && principal && globalThis.__uaxNueva && !saludada && !hoja && !mapa && modelo?.tipo === 'academico' && !modelo.fuera && vista === 'inicio' && !conociendo() && !fondo?.elige;
+  const saludar = () => { saludada = true; hoja = 'permisos'; UAX.guardar({ bienvenida: true }); UAX.nativo({ permisos: 'estado' }); };
+  function verPermisos() {
+    const p = permisos ?? {}, todos = p.avisos && p.ubicacion && p.bateria, fin = todos || pedidos;
+    const uno = (si, i, t, d) => h('div', { class: 'permiso' + (si ? ' si' : '') }, h('i', { class: 'cuadro' }, icono(si ? 'hecho' : i)), h('div', {}, h('b', {}, t + (si ? ': listo' : '')), h('small', {}, d)));
+    return h('div', { class: 'permisos' }, h('div', { class: 'lamina', style: (({ c1, cm, c2 }) => `background:linear-gradient(${c1},${cm} 55%,${c2})`)(UAX.colores(a)) }, UAX.miniatura(a, 'recorta')),
+      h('p', {}, todos ? 'Todo listo. Ya puedes usar la app completa.' : pedidos ? 'Puedes seguir así. La app te vuelve a pedir lo que falte cuando lo necesite.' : 'Para que todo funcione bien, la app necesita tres permisos. Android te va a preguntar por ellos.'),
+      h('div', { class: 'lista' }, uno(p.avisos, 'campana', 'Notificaciones', 'Te avisamos de tus clases, parciales y entregas.'), uno(p.ubicacion, 'lugar', 'Ubicación', 'Ves dónde estás en el mapa de la Sede Norte. No se guarda ni se envía.'), uno(p.bateria, 'pila', 'Segundo plano', 'El ahorro de batería no frena tus avisos y tu sesión dura más.')),
+      h('button', { class: 'btn p ancho', type: 'button', onclick: fin ? abrirHoja(null) : () => { pedidos = true; UAX.nativo({ permisos: 'pedir' }); } }, fin ? 'Empezar' : 'Dar permisos'), !fin && h('button', { class: 'btn ancho', type: 'button', onclick: abrirHoja(null) }, 'Ahora no'));
+  }
   // ---------- Programa ----------
   // El portal pregunta el programa antes de abrir casi todo. Si hay uno solo se pasa sin preguntar; si hay varios, se elige una vez al entrar.
   // `programa` = { t: el elegido, de: los que ofrece el portal }.
-  let conocido = !UAX.enApp || !principal || !!dato('uax-dia'), paso = false;
+  let conocido = !UAX.enApp || !principal || sinRed || !!dato('uax-dia'), paso = false;
   const conociendo = () => !conocido && !programa && modelo.tipo === 'academico' && vista === 'inicio';
   if (!conocido) setTimeout(() => { conocido = true; if (modelo) pintar(); }, 12e3);
   function pasarPrograma() { // en la página que trae la pregunta
@@ -362,16 +404,19 @@
   // ---------- Recordatorios ----------
   let programa = null, avisos = UAX.AVISOS, horarioU = null, permiso = null;
   let borrador = UAX.nuevoAviso(), borrado = false;
-  const cargarAvisos = async () => { const x = await UAX.api.storage.local.get(['avisos', 'horarioU', 'programa']); programa = x.programa ?? null; avisos = { ...UAX.AVISOS, ...x.avisos }; horarioU = x.horarioU ?? null; };
+  const cargarAvisos = async () => { const x = await UAX.api.storage.local.get(['avisos', 'horarioU', 'programa', 'copias', 'bienvenida']); saludada = !!x.bienvenida; copias = x.copias ?? {}; programa = x.programa ?? null; avisos = { ...UAX.AVISOS, ...x.avisos }; horarioU = x.horarioU ?? null; };
   const sincronizar = () => { if (UAX.enApp && principal) UAX.nativo({ recordatorios: UAX.listaAvisos(avisos, horarioU) }); };
   const abrirRecordatorios = () => { borrado = false; hoja = 'recordatorios'; UAX.nativo?.({ estadoAvisos: 1 }); pedirCuenta(); pintar(); };
   // Desde una página dentro de un marco se le pide a la pantalla principal.
   const pedirRecordatorios = () => { if (principal) return abrirRecordatorios(); try { frameElement.dispatchEvent(new CustomEvent('uax-recordatorios', { bubbles: true })); } catch { /* otro sitio */ } };
+  const cifrasDe = (t) => {
+    const n = !/histor|habilit|vacacion/.test(plano(t)) && modelo.bloques?.map(UAX.leerNotas).filter(Boolean), pr = n?.length === 1 ? UAX.promedio(n[0]) : null, pg = (modelo.bloques ?? []).map(UAX.leerPagos).filter((x) => x != null);
+    return { prom: pr?.toFixed(1), debe: pg.length ? String(pg.reduce((s, x) => s + x, 0)) : undefined };
+  };
   // El horario se guarda al verlo, solo si cambió. Uno vacío no borra el que ya había.
   const anotar = () => {
     try { // el promedio y lo que se debe se muestran en Hoy; se olvidan al terminar la sesión
-      const n = !/histor|habilit|vacacion/.test(plano(barra())) && modelo.bloques?.map(UAX.leerNotas).filter(Boolean), pr = n?.length === 1 ? UAX.promedio(n[0]) : null, pg = (modelo.bloques ?? []).map(UAX.leerPagos).filter((x) => x != null);
-      if (pr != null) sessionStorage.setItem('uax-prom', pr.toFixed(1)); if (pg.length) sessionStorage.setItem('uax-debe', pg.reduce((s, x) => s + x, 0));
+      const { prom, debe } = cifrasDe(barra()); if (prom != null) sessionStorage.setItem('uax-prom', prom); if (debe != null) sessionStorage.setItem('uax-debe', debe);
       if (/^(login|vencida)$/.test(modelo.tipo)) { sessionStorage.removeItem('uax-prom'); sessionStorage.removeItem('uax-debe'); }
     } catch { /* sin espacio */ }
     if (!UAX.enApp) return;
@@ -380,7 +425,7 @@
     // Si entra otra persona, lo guardado no es suyo. Se comparan huellas de las palabras del nombre, no el nombre.
     const quien = modelo.tipo === 'academico' && plano(modelo.nombre).split(' ').filter((x) => x.length > 2).map((x) => [...x].reduce((s, c) => (s * 31 + c.charCodeAt(0)) | 0, 7));
     if (quien?.length > 1) UAX.api.storage.local.get('dueno').then(({ dueno }) => {
-      if (dueno && dueno.filter((x) => quien.includes(x)).length < 2) UAX.guardar({ avisos: null, horarioU: null, programa: null, dueno: quien }), localStorage.removeItem('uax-ultimas'); else if (!dueno) UAX.guardar({ dueno: quien });
+      if (dueno && dueno.filter((x) => quien.includes(x)).length < 2) UAX.guardar({ avisos: null, horarioU: null, programa: null, copias: null, dueno: quien }), localStorage.removeItem('uax-ultimas'); else if (!dueno) UAX.guardar({ dueno: quien });
     });
   };
   const verRecordatorios = () => UAX.recordatorios(avisos, horarioU, permiso, borrado, {
@@ -393,7 +438,7 @@
     let m; try { m = JSON.parse(e.data); } catch { return; }
     if ('entrar' in m) return ponerCuenta(m.entrar);
     if ('cuenta' in m) { const igual = JSON.stringify(cuenta) === JSON.stringify(m.cuenta); cuenta = m.cuenta; return alSaberCuenta(igual); }
-    if ('avisos' in m) permiso = m.avisos; else if ('guardado' in m) { excel = m.guardado ? 'listo' : 'error'; if (a.sonido) UAX.sonar(m.guardado ? 'si' : 'no'); } else return;
+    if ('permisos' in m) permisos = m.permisos; else if ('avisos' in m) permiso = m.avisos; else if ('guardado' in m) { excel = m.guardado ? 'listo' : 'error'; if (a.sonido) UAX.sonar(m.guardado ? 'si' : 'no'); } else return;
     if (modelo) pintar();
   });
 
@@ -417,7 +462,7 @@
     else if (modelo.tipo === 'vencida' && a.cuenta && cuenta.auto && Date.now() - (+sessionStorage.getItem('uax-paso') || 0) > 60000) { sessionStorage.setItem('uax-paso', Date.now()); return entrar(); }
     if (!igual) pintar();
   }
-  const cerrarSesion = () => { if (UAX.enApp) UAX.nativo({ cuenta: 'parar' }); fondo = null; pulsar(modelo.salir); };
+  const cerrarSesion = () => { if (UAX.enApp) UAX.nativo({ cuenta: 'parar' }); fondo = null; UAX.guardar({ copias: null }); pulsar(modelo.salir); };
 
   // ---------- Hoy ----------
   const irA = (re) => { const i = items().find((x) => re.test(plano(x.texto))); return i && (() => abrir(i)); };
@@ -453,10 +498,10 @@
   function pAcademico() {
     const it = items(), busca = (re) => it.find((i) => re.test(plano(i.texto)));
     const inicio = () => {
-      const [t, q] = textoHoy(), prom = dato('uax-prom'), debe = dato('uax-debe'), pagos = irA(/^liquidacion|^pagos?$/);
+      const [t, q] = textoHoy(), gp = guardada('prom'), gd = guardada('debe'), prom = dato('uax-prom') ?? gp?.prom, debe = dato('uax-debe') ?? gd?.debe, vieja = Math.min(...[dato('uax-prom') == null && gp?.cuando, dato('uax-debe') == null && gd?.cuando].filter(Boolean)), pagos = irA(/^liquidacion|^pagos?$/);
       const cifra = (rot, v, falta, f) => f && h('button', { class: 'carta cifra', type: 'button', onclick: f }, h('span', { class: 'rot' }, rot), h('b', { class: v ? '' : 'sin' }, v || falta));
       const cielo = ciel('', '', 'hoy', true); cielo.querySelector('.dice').replaceWith(t);
-      return [cielo, h('div', { class: 'cuerpo' }, !it.length && esqueleto(), tuDia(q), h('div', { class: 'cifras' }, cifra('Promedio', prom, buscando('notas') ? 'Buscando…' : 'Ver notas', padreNotas() || notasDe() ? irNotas : null), cifra('Por pagar', debe && (debe === '0' ? 'Nada' : dinero(debe)), buscando('pagos') ? 'Buscando…' : 'Ver pagos', pagos)),
+      return [cielo, h('div', { class: 'cuerpo' }, !it.length && esqueleto(), fuera() && h('div', { class: 'carta sinred' }, h('p', {}, h('b', {}, 'Sin conexión'), 'Ves la copia guardada en este celular.'), modelo.fuera && h('button', { class: 'btn', type: 'button', onclick: entrar }, 'Reintentar')), tuDia(q), h('div', { class: 'cifras' }, cifra('Promedio', prom, buscando('notas') ? 'Buscando…' : 'Ver notas', padreNotas() || notasDe() ? irNotas : null), cifra('Por pagar', debe && (debe === '0' ? 'Nada' : dinero(debe)), buscando('pagos') ? 'Buscando…' : 'Ver pagos', pagos)), vieja < Infinity && h('p', { class: 'nota-l' }, `Actualizado ${cuandoFue(vieja)}`),
         UAX.enApp && h('div', { class: 'lista' }, h('button', { class: 'ren', type: 'button', onclick: abrirRecordatorios }, icono('campana'), h('span', {}, 'Recordatorios'), flecha())))];
     };
     const todo = () => {
@@ -470,9 +515,9 @@
     };
     const ir = (v) => () => { sentido = v === 'inicio' ? -1 : 1; quiereNotas = 0; buscado = ''; pasarA(v); pintar(); }, enPagina = (re) => vista === 'pagina' && re(actual), esHor = (t) => /^horario$/.test(plano(t));
     const SITIOS = [['Hoy', 'inicio', ir('inicio'), vista === 'inicio'], irA(/^horario$/) && ['Semana', 'horario', irA(/^horario$/), enPagina(esHor)], (padreNotas() || notasDe()) && ['Notas', 'notas', irNotas, enPagina(deNotas)], ['Todo', 'menu', ir('todo'), vista === 'todo' || enPagina((t) => !esHor(t) && !deNotas(t))]].filter(Boolean);
-    const vieja = vista === 'pagina' && sigueElViejo(), conMarco = vista === 'pagina' && !vieja && modelo.marco, fijas = SITIOS.slice(1, -1).some((x) => x[3]);
+    const vieja = vista === 'pagina' && sigueElViejo(), sinLinea = vista === 'pagina' && fuera() && rotulos.get(modelo.marco) !== actual, cop = (vieja || sinLinea) && copias[actual], conMarco = vista === 'pagina' && !vieja && !sinLinea && modelo.marco, fijas = SITIOS.slice(1, -1).some((x) => x[3]);
     const cab = vista !== 'inicio' && cabecera(vista === 'todo' ? 'Todo' : esHor(actual) ? 'Tu semana' : deNotas(actual) ? 'Tus notas' : actual, vista === 'todo' || fijas ? null : () => { volver(); pintar(); });
-    const medio = h('div', { class: 'fijo medio' }, vista === 'inicio' ? inicio() : vista === 'todo' ? todo() : h('div', { class: 'cuerpo' }, !vieja ? bloques(modelo.bloques) : !dejado.tarda ? esqueleto() : h('div', { class: 'carta sec' }, h('p', {}, 'La universidad está tardando en responder.'), h('button', { class: 'btn p', type: 'button', onclick: () => { const i = items().find((x) => x.texto === actual); if (i) { pedir(i); pintar(); } } }, 'Intentar otra vez'))));
+    const medio = h('div', { class: 'fijo medio' }, vista === 'inicio' ? inicio() : vista === 'todo' ? todo() : h('div', { class: 'cuerpo' }, cop && h('p', { class: 'nota-l', role: 'status' }, `${sinLinea ? 'Sin conexión' : 'Buscando lo más reciente'}. Copia guardada ${cuandoFue(cop.cuando)}`), cop && bloques(cop.bs), sinLinea ? !cop && h('div', { class: 'carta' }, h('p', {}, 'No hay conexión y esta página aún no tiene copia. Se guarda la primera vez que la abres con internet.')) : !vieja ? bloques(modelo.bloques) : !dejado?.tarda ? !cop && esqueleto() : h('div', { class: 'carta sec' }, h('p', {}, 'La universidad está tardando en responder.'), h('button', { class: 'btn p', type: 'button', onclick: () => { const i = items().find((x) => x.texto === actual); if (i) { pedir(i); pintar(); } } }, 'Intentar otra vez'))));
     const partes = [h('div', { class: 'fijo arriba' + (cab ? '' : ' vacia') + (cargando ? ' carga' : '') }, cab, h('i', { class: 'avance' })), !conMarco && medio,
       ancha ? h('div', { class: 'fijo lado' }, SITIOS.filter((x) => x[0] !== 'Todo' || vista === 'todo').map(([t, i, f, si]) => fila(t, i, f, 'item sitio', { 'aria-current': si ? 'page' : null })), h('hr'), listaMenu(), h('hr'), fila('Mapa de la Sede Norte', 'edificio', abrirMapa), UAX.enApp && fila('Recordatorios', 'campana', abrirRecordatorios), fila('Apariencia', 'paleta', abrirHoja('ajustes')), modelo.salir && fila('Cerrar sesión', 'salir', cerrarSesion))
         : h('div', { class: 'fijo abajo' }, h('nav', { class: 'nav', 'aria-label': 'Principal' }, SITIOS.map(([t, i, f, si]) => h('button', { type: 'button', 'aria-current': si ? 'page' : null, onclick: f }, h('i', { class: 'pil' }), icono(i), h('span', {}, t)))))];
@@ -505,9 +550,9 @@
   function pVencida() {
     return { hijos: [h('div', { class: 'centro' }, ciel('Tu sesión terminó'), h('div', { class: 'carta caja' }, h('p', {}, 'La universidad cerró la sesión. No hiciste nada malo: pasa cuando dejas el portal quieto un rato.'), h('button', { class: 'btn p ancho', type: 'button', onclick: entrar }, 'Entrar de nuevo')))] };
   }
-  // La app carga una página propia cuando no hay conexión (MainActivity.java).
-  const sinRed = !!document.querySelector('meta[name=uax-sin-red]');
-  const leerPagina = () => { const m = UAX.leerPagina(); if (sinRed) m.tipo = 'sinred'; if (enCarga) m.tipo = 'entrando'; return m; };
+  const leerPagina = () => { const m = UAX.leerPagina(); if (sinRed) { // con copia guardada, la app se usa igual, solo para mirar
+    const ts = Object.keys(copias); m.tipo = 'sinred'; if (ts.length) Object.assign(m, { tipo: 'academico', fuera: true, menu: { items: ts.map((texto) => ({ texto, el: null })) }, marco: undefined, apps: [], bloques: [], aviso: [], salir: null });
+  } if (enCarga) m.tipo = 'entrando'; return m; };
   function pSinRed() {
     return { hijos: [h('div', { class: 'centro' }, ciel('No hay conexión', '', 'corto'), h('div', { class: 'carta caja' }, h('p', {}, 'Revisa tu internet. Si tienes, puede que la página de la universidad esté caída.'), h('button', { class: 'btn p ancho', type: 'button', onclick: entrar }, 'Reintentar'), h('button', { class: 'btn ancho', type: 'button', onclick: abrirMapa }, icono('edificio'), 'Mapa de la Sede Norte'), h('p', { class: 'nota-l' }, 'El mapa funciona sin internet.')))] };
   }
@@ -539,6 +584,7 @@
   function verHoja() {
     const marco = (t, ...c) => h('div', { class: 'velo', onclick: (e) => { if (e.target === e.currentTarget && !modelo.aviso?.length) abrirHoja(null)(); } }, h('div', { class: 'hoja', role: 'dialog', 'aria-modal': 'true', 'aria-label': t }, h('header', { onpointerdown: arrastrar }, h('h2', {}, t), hoja && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Cerrar', onclick: abrirHoja(hoja === 'aviso' ? 'recordatorios' : null) }, icono('quitar'))), ...c));
     if (hoja === 'ajustes') return marco('Apariencia', UAX.ajustes(a, { alternar: () => UAX.guardar({ on: false }), programa, cambiarPrograma, cuenta, olvidar: () => { UAX.nativo({ cuenta: 'olvidar' }); } }));
+    if (hoja === 'permisos') return marco('Antes de empezar', verPermisos());
     if (hoja === 'recordatorios') return marco('Recordatorios', verRecordatorios());
     if (hoja === 'aviso') return marco(borrador.id ? 'Cambiar recordatorio' : 'Nuevo recordatorio', UAX.editarAviso(avisos, borrador, permiso, { pintar, guardar: (x) => UAX.guardar({ avisos: x }), activar: () => UAX.nativo({ pedirAvisos: 1 }), listo: abrirHoja('recordatorios') }));
     if (hoja === 'carpeta' && modelo.menu) { const c = carpetas().find((x) => x.t === abierto); if (c) return marco(c.t, h('div', { class: 'lista' }, c.l.map(renglon))); }
@@ -554,6 +600,7 @@
   let activo = true, claveVista = '', hojaAntes = null, temaAntes = '';
   function pintar() {
     if (!activo) return;
+    if (toca()) saludar();
     ponerBordes();
     if (!a.on) { raizHtml.dataset.uax = 'off'; soltarMarco(); if (modelo?.form?.slot) return location.reload(); delete host.dataset.hueco;
       lienzo.replaceChildren(...(principal ? [h('button', { class: 'volver', type: 'button', onclick: () => UAX.guardar({ on: true }) }, 'Volver a Mi Campus')] : [])); return; }
@@ -599,6 +646,7 @@
     for (const [k, v] of Object.entries({ t, l, w, h: al })) f.style.setProperty('--uax-' + k, v + 'px');
   }
   const huella = (m) => JSON.stringify(m, (k, v) => (v?.nodeType === 1 ? (k === 'el' && /^(SELECT|INPUT|TEXTAREA)$/.test(v.tagName) ? [v.value, v.checked, v.disabled, v.options?.length] : k === 'marco' ? v.name + v.id : 0) : k === 'x' ? 0 : v));
+  const avisarLeida = () => { if (principal || paso || modelo.tipo !== 'pagina' || !modelo.bloques.some((b) => b.t === 'datos' && b.filas.length) || UAX.leerPrograma(modelo)) return; try { frameElement.dispatchEvent(new CustomEvent('uax-leida', { bubbles: true })); } catch { /* otro sitio */ } };
   let espera;
   function revisar() { clearTimeout(espera); espera = setTimeout(leerYpintar, 60); }
   const mirados = new WeakSet();
@@ -612,7 +660,7 @@
     if (f === firma && modelo) { modelo = n.menu ? n : modelo; if (dejado && vista === 'pagina' && !sigueElViejo()) pintar(); seguirNotas(); return; }
     const escribe = sombra.activeElement?.matches('input.ent,textarea.ent');
     if (escribe && modelo && Date.now() - ultimaTecla < 900) { clearTimeout(espera); espera = setTimeout(leerYpintar, 950); return; }
-    firma = f; modelo = n; excel = ''; if (n.nombre) sessionStorage.setItem(recuerdo, n.nombre); pasarPrograma(); anotar(); pintar(); anotarSesion(); seguirNotas(); ponerseAlDia();
+    firma = f; modelo = n; excel = ''; if (n.nombre) sessionStorage.setItem(recuerdo, n.nombre); pasarPrograma(); anotar(); pintar(); avisarLeida(); anotarSesion(); seguirNotas(); ponerseAlDia();
   }
   // En la app: dónde retomar la sesión al reabrir. La respuesta al formulario no se puede volver a pedir; su inicio es index.jsp.
   let anotada;
@@ -641,7 +689,8 @@
     }
     firma = huella(modelo); if (modelo.nombre) sessionStorage.setItem(recuerdo, modelo.nombre);
     document.body.append(host); mirarMenu(); pasarPrograma(); anotar(); sincronizar();
-    if (principal) { document.addEventListener('uax-recordatorios', abrirRecordatorios); document.addEventListener('uax-programa', preguntaron); }
+    if (principal) { document.addEventListener('uax-recordatorios', abrirRecordatorios); document.addEventListener('uax-programa', preguntaron); document.addEventListener('uax-leida', yaLlego); if (UAX.enApp) { addEventListener('online', alConectar); addEventListener('offline', () => pintar()); } }
+    document.addEventListener('uax-copiar', (e) => copiar(e.detail)); avisarLeida();
     document.addEventListener('visibilitychange', () => { if (document.hidden) return; alDia(); if (hoja === 'recordatorios') UAX.nativo?.({ estadoAvisos: 1 }); if (/^(ajustes|recordatorios)$/.test(hoja)) pedirCuenta(); });
     if (!vacia) pintar();
     anotarSesion(); if (/^(login|vencida)$/.test(modelo.tipo)) pedirCuenta(); ponerseAlDia();
@@ -650,13 +699,13 @@
   } catch (e) { console.error('[Mi Campus UA]', e); raizHtml.dataset.uax = 'off'; host.remove(); return; }
 
   addEventListener('resize', () => { if (!sombra.activeElement?.matches('input,textarea')) pintar(); });
-  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME' && !docDe(e.target)?.documentElement?.dataset.uaxPaso) { if (e.target.hasAttribute('data-uax-marco')) ponerCarga(false); llegoMarco(e.target); } if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
+  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME' && !docDe(e.target)?.documentElement?.dataset.uaxPaso) { if (e.target.hasAttribute('data-uax-marco')) ponerCarga(false); llegoMarco(e.target); const m = e.target; setTimeout(() => { if (vista === 'pagina' && modelo.marco === m && rotulos.get(m) === actual && !sigueElViejo()) copiarDe(m, actual); }, 900); } if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
   document.addEventListener('uax-carga', () => ponerCarga(true));
   if (!principal) addEventListener('beforeunload', () => { try { frameElement.dispatchEvent(new CustomEvent('uax-carga', { bubbles: true })); } catch { /* otro sitio */ } });
   UAX.api.storage.onChanged.addListener(async (ch) => {
     // Guardar el horario o un recordatorio no cambia la apariencia: no hay que leer ni dibujar todo otra vez.
-    if (Object.keys(ch).every((k) => ['avisos', 'horarioU', 'dueno', 'programa'].includes(k))) {
-      await cargarAvisos(); sincronizar(); if (fondo?.elige && programa?.t) { fondo.elige = null; pintar(); leerSiguiente(); } else if (hoja === 'recordatorios' || hoja === 'ajustes' && 'programa' in ch) pintar(); else alDia(); return;
+    if (Object.keys(ch).every((k) => ['avisos', 'horarioU', 'dueno', 'programa', 'copias', 'bienvenida'].includes(k))) {
+      await cargarAvisos(); sincronizar(); if (fondo?.elige && programa?.t) { fondo.elige = null; pintar(); leerSiguiente(); } else if (hoja === 'recordatorios' || hoja === 'ajustes' && 'programa' in ch || ch.copias && !ch.copias.newValue) pintar(); else alDia(); return;
     }
     a = await UAX.leer(); ponerVista(); firma = ''; if (modelo.tipo === 'login') pintar(); else { modelo = leerPagina(); firma = huella(modelo); pintar(); } });
 
