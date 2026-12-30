@@ -142,8 +142,8 @@ public class MainActivity extends Activity {
             getWindow().setStatusBarColor(c);
             getWindow().setNavigationBarColor(f);
             if (android.os.Build.VERSION.SDK_INT >= 30) {
-                int claro = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                getWindow().getInsetsController().setSystemBarsAppearance(Color.luminance(f) > .5f ? claro : 0, claro);
+                int abajo = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, arriba = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+                getWindow().getInsetsController().setSystemBarsAppearance((Color.luminance(f) > .5f ? abajo : 0) | (Color.luminance(c) > .5f ? arriba : 0), abajo | arriba);
             }
         } catch (IllegalArgumentException ignorado) { }
     }
@@ -287,9 +287,9 @@ public class MainActivity extends Activity {
             String marco = r.isForMainFrame() ? sesion.marco(r.getUrl()) : null;
             if (marco != null) return new WebResourceResponse("text/html", "UTF-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"),
                     new java.io.ByteArrayInputStream(marco.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-            if (!p.matches("/uniatlantico/uax-fuentes/[a-z]+\\.woff2")) return null;
+            if (!p.matches("/uniatlantico/uax-fuentes/[a-z]+\\.(woff2|webp)")) return null;
             try {
-                return new WebResourceResponse("font/woff2", null, 200, "OK", Collections.singletonMap("Cache-Control", "max-age=31536000"),
+                return new WebResourceResponse(p.endsWith("webp") ? "image/webp" : "font/woff2", null, 200, "OK", Collections.singletonMap("Cache-Control", "max-age=31536000"),
                         getAssets().open("fuentes/" + p.substring(p.lastIndexOf('/') + 1)));
             } catch (java.io.IOException e) { return null; }
         }
