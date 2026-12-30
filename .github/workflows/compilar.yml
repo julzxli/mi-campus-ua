@@ -69,4 +69,6 @@ jobs:
           jq -n --arg t "$GITHUB_REF_NAME" --rawfile b NOVEDADES.md --arg n "$APK" --arg d "sha256:$(sha256sum "dist/$APK" | cut -d' ' -f1)" \
             --arg u "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$APK" \
             '{tag_name:$t,body:$b,assets:[{name:$n,digest:$d,browser_download_url:$u}]}' > dist/latest.json
-          gh release create "$GITHUB_REF_NAME" "dist/$APK" dist/latest.json --title "Mi Campus UA $V" --notes-file NOVEDADES.md --latest
+          # En la página se ven las etiquetas en vez de los nombres: así nadie baja latest.json creyendo que es la app.
+          { echo "**[Descargar la app para Android](https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$APK)**"; echo; cat NOVEDADES.md; } > notas.md
+          gh release create "$GITHUB_REF_NAME" "dist/$APK#Descargar la app para Android (APK)" "dist/latest.json#Archivo interno, no descargar" --title "Mi Campus UA $V" --notes-file notas.md --latest
