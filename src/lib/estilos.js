@@ -132,7 +132,7 @@ textarea.ent{min-height:110px}.marca{width:24px;height:24px;accent-color:var(--m
 .centro .caja{position:relative;z-index:1}.con-escena{position:relative;overflow:hidden;isolation:isolate;cursor:pointer;-webkit-tap-highlight-color:transparent}.con-escena>:not(.escena):not(.chispa):not(.orilla){position:relative;z-index:1}
 .escena{position:absolute;right:0;bottom:0;width:var(--an);aspect-ratio:390/480;z-index:0;pointer-events:none;contain:layout style}
 @media (min-width:431px),(min-aspect-ratio:72/100){.escena{-webkit-mask:linear-gradient(90deg,transparent,#000 24%);mask:linear-gradient(90deg,transparent,#000 24%)}}
-.pz{position:absolute;overflow:visible}.todo{inset:0}.escena [data-capa]{transition:transform .3s ease-out}
+.pz{position:absolute;overflow:visible}.todo{inset:0}@media (hover:hover) and (pointer:fine){.escena [data-capa]{transition:transform .3s ease-out}}
 .chispa{position:absolute;width:20px;height:20px;z-index:2;pointer-events:none}
 @keyframes flota{50%{transform:translateY(-5px) rotate(-3deg)}}@keyframes vuelo{35%{transform:translate(70px,-46px) rotate(-14deg) scale(.8);opacity:1}36%{transform:translate(90px,-60px);opacity:0}37%{transform:translate(-300px,30px) rotate(8deg);opacity:0}45%{opacity:1}}@keyframes barrido{40%{transform:translateX(-22px)}}
 .avion{animation:flota 5s ease-in-out infinite}.toca .avion{animation:vuelo 1.7s cubic-bezier(.45,0,.2,1)}.toca .franja{animation:barrido .8s var(--sale)}.toca .f2{animation-delay:.05s}.toca .f3{animation-delay:.1s}
