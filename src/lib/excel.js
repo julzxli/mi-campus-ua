@@ -55,7 +55,7 @@
   const hoja = (vista, cols, filas, resto, pr = '') => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr>${pr}<pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"${vista}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${filas.join('')}</sheetData>${resto}</worksheet>`;
 
   UAX.excelNotas = (d, tema, hoy = new Date()) => {
-    const t = UAX.TEMAS[tema] ?? UAX.TEMAS.ua, k = d.cortes.length, F0 = 9, n = d.materias.length, F1 = F0 + n - 1;
+    const t = UAX.colores({ tema, luz: 'dia' }), k = d.cortes.length, F0 = 9, n = d.materias.length, F1 = F0 + n - 1;
     const C = { mat: 1, cod: 2, cre: 3, c0: 4, vas: 4 + k, acu: 5 + k, def: 6 + k, fal: 7 + k, est: 8 + k }, L = (x) => letra(C[x]), ult = C.est;
     const P = "'Pesos y meta'!", peso = (i) => `${P}$C$${6 + i}`, meta = `${P}$C$${8 + k}`, rango = (x) => `${L(x)}${F0}:${L(x)}${F1}`;
     const r = d.materias.map((m) => UAX.calcular(m, d.cortes));

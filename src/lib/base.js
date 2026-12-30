@@ -2,7 +2,7 @@
 var UAX = globalThis.UAX = {};
 UAX.api = globalThis.browser ?? globalThis.chrome;
 UAX.ENTRAR = 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp';
-UAX.INICIAL = { on: true, tema: 'ua', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, sonido: true, letra: 1, fuente: 'tema' };
+UAX.INICIAL = { on: true, tema: 'ua', luz: 'auto', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, sonido: true, letra: 1, fuente: 'tema' };
 
 UAX.h = (tag, props, ...hijos) => {
   const el = document.createElement(tag);
@@ -39,6 +39,7 @@ const TRAZOS = {
   ojo: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   campana: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
   descargar: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  buscar: 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500L20 20',
   camara: 'M4 8h4l1.5-3h5L16 8h4v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'
 };
 UAX.icono = (n) => {
@@ -52,6 +53,8 @@ UAX.plano = (t) => (t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').to
 const TILDES = [[/([a-z])i\?n(?![a-z])/gi, '$1ión'], [/matr\?cula/gi, 'matrícula'], [/acad\?mic/gi, 'académic'], [/c\?digo/gi, 'código'], [/cr\?dito/gi, 'crédito'], [/per\?odo/gi, 'período'], [/n\?mero/gi, 'número'], [/p\?gina/gi, 'página'], [/categor\?a/gi, 'categoría'], [/tel\?fono/gi, 'teléfono'], [/contrase\?a/gi, 'contraseña'], [/(^|[^a-z])a\?o(s?)(?![a-z])/gi, '$1año$2']];
 UAX.reparar = (t) => (/[a-z]\?[a-z]/i.test(t) ? TILDES.reduce((x, [re, por]) => x.replace(re, (m, ...g) => { const r = por.replace(/\$(\d)/g, (_, n) => g[n - 1] ?? ''); return m === m.toUpperCase() ? r.toUpperCase() : /^[A-Z]/.test(m) ? r[0].toUpperCase() + r.slice(1) : r; }), t) : t);
 UAX.limpio = (t) => UAX.reparar((t ?? '').replace(/[\s\u00a0]+/g, ' ').trim());
+// El portal grita los nombres en mayúsculas: "CÁLCULO DIFERENCIAL II" pasa a "Cálculo Diferencial II".
+UAX.titulo = (t) => (t !== t.toUpperCase() ? t : t.toLowerCase().replace(/[\p{L}\d]+/gu, (p, i) => (/^(i{1,3}|iv|vi{0,3}|ix|x|tic)$/.test(p) ? p.toUpperCase() : i && /^(de|del|la|las|los|el|y|e|o|en|a|al|para|por|con)$/.test(p) ? p : p[0].toUpperCase() + p.slice(1))));
 UAX.leer = async () => ({ ...UAX.INICIAL, ...(await UAX.api.storage.local.get(Object.keys(UAX.INICIAL))) });
 UAX.guardar = (x) => UAX.api.storage.local.set(x);
 // Sonidos cortos hechos en el momento: sin archivos. Cada uno es una lista de [frecuencia inicial, final, cuándo, cuánto].

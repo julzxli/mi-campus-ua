@@ -133,10 +133,18 @@ public class MainActivity extends Activity {
     private void pintarFondo(String color) {
         if (carga != null) return;
         try {
-            int c = Color.parseColor(color);
-            raiz.setBackgroundColor(c);
+            int c = Color.parseColor(color), f = android.os.Build.VERSION.SDK_INT >= 30 ? Color.parseColor(ajustes.getString("fondo", color)) : c;
+            // Desde Android 15 las barras son transparentes: arriba se ve el cielo del tema y abajo el fondo de la hoja.
+            raiz.setBackground(new android.graphics.drawable.ColorDrawable(f) {
+                private final android.graphics.Paint p = new android.graphics.Paint();
+                @Override public void draw(android.graphics.Canvas l) { super.draw(l); p.setColor(c); l.drawRect(0, 0, l.getWidth(), raiz.getPaddingTop(), p); }
+            });
             getWindow().setStatusBarColor(c);
-            getWindow().setNavigationBarColor(c);
+            getWindow().setNavigationBarColor(f);
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                int claro = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                getWindow().getInsetsController().setSystemBarsAppearance(Color.luminance(f) > .5f ? claro : 0, claro);
+            }
         } catch (IllegalArgumentException ignorado) { }
     }
 

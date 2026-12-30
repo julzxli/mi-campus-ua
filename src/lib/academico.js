@@ -48,7 +48,7 @@
       else if (lista.length === 3) lista.forEach((c, i) => { c.peso = [.3, .4, .3][i]; });
       else lista.forEach((c) => { c.peso = null; });
     }
-    const materias = b.filas.map((f) => ({
+    const materias = b.filas.map((f, fila) => ({ fila,
       materia: tx(f.celdas[mat]) || f.grupo, codigo: cod < 0 ? '' : tx(f.celdas[cod]), creditos: cre < 0 ? null : parseFloat(tx(f.celdas[cre])) || null,
       // Un número, null si está vacía, o el código del portal (PE, NP, AN) tal cual.
       notas: lista.map((c) => { const t = c.col < 0 ? '' : tx(f.celdas[c.col]); return t ? numero(t) ?? t : null; }),
@@ -59,6 +59,45 @@
       lista.pop(); materias.forEach((m) => m.notas.pop()); lista.forEach((c) => { c.peso = null; });
     }
     return materias.length ? { cortes: lista.map(({ nombre, peso }) => ({ nombre, peso })), materias } : null;
+  };
+
+  // Suma de lo que aparece pendiente en la tabla de pagos, o null si no se puede saber.
+  UAX.leerPagos = (b) => {
+    if (b.t !== 'datos') return null;
+    const col = (re) => b.cab.findIndex((c) => re.test(plano(c.texto))), est = col(/^estado/), tot = col(/^(total|valor|saldo)/);
+    if (est < 0 || tot < 0 || !b.filas.length) return null;
+    let suma = 0;
+    for (const f of b.filas) {
+      const e = plano(tx(f.celdas[est])); if (!e) return null;
+      if (!/^(pendiente|vencid|sin pagar|en mora|debe)/.test(e)) continue;
+      const n = +tx(f.celdas[tot]).replace(/[.,]\d{1,2}$/, '').replace(/\D/g, ''); if (!n) return null; suma += n;
+    }
+    return suma;
+  };
+
+  // ---- Lo que viene ----
+  const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, SEMANA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+  UAX.hm = hm;
+  // De las clases guardadas saca qué decir en el inicio: la clase de ahora o la siguiente, y la tira del día.
+  UAX.queSigue = (clases, d = new Date()) => {
+    const min = d.getHours() * 60 + d.getMinutes(), del = (k) => {
+      const f = new Date(d.getFullYear(), d.getMonth(), d.getDate() + k), iso = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`, n = (f.getDay() + 6) % 7 + 1;
+      return clases.filter((c) => c.dia === n && (!c.desde || c.desde <= iso) && (!c.hasta || iso <= c.hasta)).sort((x, y) => x.ini - y.ini);
+    };
+    const hoy = del(0), nombre = (c) => UAX.titulo(c.materia), salon = (c) => (c.salon ? (/^sal/i.test(c.salon) ? c.salon : 'Salón ' + c.salon) : ''), r = { titulo: '', sub: '', libre: '', tira: null };
+    const ya = hoy.find((c) => c.ini <= min && min < c.fin), sig = hoy.find((c) => c.ini > min), falta = sig && sig.ini - min;
+    if (ya) { r.titulo = `${nombre(ya)} hasta las ${hm(ya.fin)}`; r.sub = [salon(ya), 'en clase ahora'].filter(Boolean).join(', '); r.libre = `En clase hasta las ${hm(ya.fin)}`; }
+    else if (sig) { r.titulo = `${nombre(sig)} a\u00a0las\u00a0${hm(sig.ini)}`; r.sub = [salon(sig), 'en ' + (falta < 60 ? `${falta} min` : `${Math.floor(falta / 60)} h${falta % 60 ? ` ${falta % 60} min` : ''}`)].filter(Boolean).join(', '); r.libre = `Libre hasta las ${hm(sig.ini)}`; }
+    else {
+      r.libre = hoy.length ? 'Terminaste por hoy' : 'Hoy no tienes clases';
+      for (let k = 1; k < 8 && !r.titulo; k++) { const c = del(k)[0]; if (c) { r.titulo = `${nombre(c)} ${k === 1 ? 'mañana' : 'el\u00a0' + SEMANA[c.dia - 1]} a\u00a0las\u00a0${hm(c.ini)}`; r.sub = salon(c); } }
+    }
+    r.sub = r.sub && r.sub[0].toUpperCase() + r.sub.slice(1);
+    if (hoy.length) {
+      const de = Math.floor(hoy[0].ini / 60) * 60, tramos = Math.max(2, Math.ceil((Math.max(...hoy.map((c) => c.fin)) - de) / 180)), largo = tramos * 180, pct = (x) => Math.max(0, Math.min(100, (x - de) / largo * 100));
+      r.tira = { ahora: pct(min), clases: hoy.map((c) => ({ x: pct(c.ini), w: pct(c.fin) - pct(c.ini), sigue: c === (ya ?? sig) })), horas: [...Array(tramos + 1)].map((_, i) => hm(de + i * 180)) };
+    }
+    return r;
   };
 
   const red = (x, n) => Math.round(x * 10 ** n + 1e-7) / 10 ** n;

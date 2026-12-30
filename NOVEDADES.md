@@ -1,4 +1,11 @@
-Corregido: la app se cerraba al entrar a tu cuenta en Android 14 o más nuevo.
+Mi Campus UA tiene cara nueva.
 
-- Al volver a abrir la app sigues dentro del Campus, sin escribir otra vez tu usuario y contraseña.
-- Si apagaste «Mantener activo el Campus IT» para poder entrar, ya puedes volver a encenderlo en Ajustes, en «Sesión».
+- Hoy: tu próxima clase, el salón y cuánto falta.
+- Semana: el horario completo por horas.
+- Notas: promedio, barras, semáforo de lo que te falta y Excel para descargar.
+- Todo: las demás opciones, con buscador.
+- Recordatorios de clases, parciales y entregas.
+- Ocho temas rediseñados, con día y noche. Llegan Tablero y Gatito.
+- Entrada nueva con el logo de la universidad.
+
+Abre Semana una vez para que Hoy conozca tu horario.
