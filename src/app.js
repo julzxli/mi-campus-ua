@@ -37,6 +37,15 @@
   UAX.ponerFuentes();
   const host = document.createElement('uax-app'), sombra = host.attachShadow({ mode: 'open' }), lienzo = h('div');
   sombra.append(h('style', {}, UAX.CSS), lienzo);
+  // En la app la página llega hasta los bordes de la pantalla: Android dice cuánto ocupan la hora, el recorte de la cámara y la barra de gestos.
+  // Llegan como fracción del ancho, porque los píxeles cambian con la vista de computador.
+  const ponerBordes = () => {
+    const b = globalThis.__uaxBordes; if (!UAX.enApp || !b) return;
+    let w = innerWidth; try { w = top.innerWidth; } catch { /* otro sitio */ }
+    ['--sa', '--sd', '--sb', '--si'].forEach((k, i) => host.style.setProperty(k, (principal ? b[i] * w : 0).toFixed(2) + 'px'));
+    if (esTope) raizHtml.style.setProperty('--uax-sa', (b[0] * w).toFixed(2) + 'px');
+  };
+  window.uaxBordes = (b) => { globalThis.__uaxBordes = b; ponerBordes(); if (modelo && host.isConnected && !sombra.activeElement?.matches('input,textarea') && !host.contains(document.activeElement)) pintar(); };
   // El mapa va encima de todo y no depende de la página del portal: abre también sin sesión y sin internet.
   let mapa = null;
   const cerrarMapa = () => { if (!mapa) return; const m = mapa; mapa = null; m.quitar(); m.el.inert = true; m.el.classList.add('va'); setTimeout(() => m.el.remove(), 210); lienzo.inert = false; };
@@ -498,6 +507,7 @@
   let activo = true, claveVista = '', hojaAntes = null, temaAntes = '';
   function pintar() {
     if (!activo) return;
+    ponerBordes();
     if (!a.on) { raizHtml.dataset.uax = 'off'; soltarMarco(); if (modelo?.form?.slot) return location.reload(); delete host.dataset.hueco;
       lienzo.replaceChildren(...(principal ? [h('button', { class: 'volver', type: 'button', onclick: () => UAX.guardar({ on: true }) }, 'Volver a Mi Campus')] : [])); return; }
     raizHtml.dataset.uax = 'on';
@@ -525,7 +535,7 @@
     const llego = () => principal && !pasando && !(modelo.tipo === 'login' && entrando) && !/^(pagina|entrando)$/.test(modelo.tipo);
     if (llego()) requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { if (llego()) UAX.nativo?.({ listo: 1 }); }, 120))); // ya dibujada; las páginas de paso no cuentan
     if (p.fija) {
-      const arr = p.medio.isConnected && vista === 'inicio' ? 0 : app.querySelector('.arriba').offsetHeight, ab = app.querySelector('.abajo')?.offsetHeight ?? 0, lado = app.querySelector('.lado'), izq = lado ? 280 : 0;
+      const arr = p.medio.isConnected && vista === 'inicio' ? 0 : app.querySelector('.arriba').offsetHeight, ab = app.querySelector('.abajo')?.offsetHeight ?? 0, lado = app.querySelector('.lado'), izq = lado ? 280 + (parseFloat(host.style.getPropertyValue('--si')) || 0) : 0;
       if (lado) { lado.style.cssText = `top:0;bottom:0;left:0;width:${izq}px`; app.querySelector('.arriba').style.left = izq + 'px'; }
       p.medio.style.top = arr + 'px'; p.medio.style.left = izq + 'px'; p.medio.style.setProperty('--ab', ab + 'px'); // el contenido pasa por debajo de la barra
       if (p.conMarco) levantar(modelo.marco, arr, izq, innerWidth - izq, innerHeight - arr - ab); else soltarMarco();
