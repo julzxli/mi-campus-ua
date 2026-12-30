@@ -73,6 +73,6 @@ git tag v1.3.1
 git push origin main v1.3.1
 ```
 
-GitHub Actions compila, firma y publica el APK. Después borra la versión anterior para que solo quede una descarga.
+GitHub Actions compila, firma y publica el APK. Las versiones anteriores se conservan; si sobra alguna, se borra a mano en Releases.
 
 La clave de firma no está en el repositorio. Si se pierde, Android rechazará las actualizaciones y habrá que desinstalar la app para seguir.
