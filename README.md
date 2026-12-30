@@ -29,7 +29,7 @@ Todo lo que ajustas se guarda en tu dispositivo.
 
 <br clear="right">
 
-![Los nueve temas: UA, Rosa, Osito, Noche, Caribe, Lavanda, Tablero, Gatito y Emo](docs/temas.png)
+![Los nueve temas: UA, Rosa, Osito, Noche, Caribe, Lavanda, Tablero, Gatito y Alternativo](docs/temas.png)
 
 La misma tabla de notas en un celular, antes y después. A la derecha, los pagos. La primera imagen es la réplica del portal que usamos en las pruebas, y los datos de todas las capturas son inventados.
 
