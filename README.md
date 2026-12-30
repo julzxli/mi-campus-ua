@@ -79,7 +79,7 @@ En Android esto corre en un `WebView`, con el código inyectado antes de que car
 
 ## Tu cuenta y tus datos
 
-- La contraseña se escribe en el formulario original de la universidad. La app no la lee ni la guarda.
+- La contraseña se escribe en el formulario original de la universidad. Si marcas «Recordar mi cuenta», la app la guarda cifrada en tu celular (AES-GCM con una llave de Android Keystore) después de que el portal te deja entrar, y la usa para volver a entrar cuando la sesión vence. Viene sin marcar y se borra en Apariencia. La extensión nunca la guarda.
 - El tema, la letra, la foto, el apodo, el horario y los recordatorios se quedan en tu dispositivo. Las notas solo salen de la página si descargas el Excel; el promedio y la deuda que ves en Hoy se olvidan al terminar la sesión.
 - «Mi ubicación» usa el GPS solo con el mapa abierto y después de que tocas el botón. La posición no se guarda ni sale del celular.
 - No hay analítica ni anuncios. Aparte de la universidad, la app solo consulta GitHub para buscar versiones nuevas.
@@ -88,7 +88,7 @@ En Android esto corre en un `WebView`, con el código inyectado antes de que car
 
 ## Lo que todavía no hace
 
-- Academusoft maneja una sesión aparte del Campus IT. Mantenemos activa la del Campus, pero la de Academusoft se cierra si la dejas quieta.
+- La universidad cierra las sesiones quietas a la media hora. La app avisa cada 14 minutos al Campus y a Academusoft, pero algunos celulares frenan esos avisos con la app cerrada. «Permitir en segundo plano», en Apariencia, ayuda.
 - No hemos visto todas las páginas del portal. Las que no conocemos se dibujan con reglas generales y pueden quedar raras.
 - El mapa cubre solo la Sede Norte. Los pisos marcados «aprox.» son estimados y faltan los salones por dentro.
 - Si la universidad cambia el HTML, algo se puede romper hasta que lo ajustemos.

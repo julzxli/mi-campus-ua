@@ -24,6 +24,8 @@ import java.util.Set;
 final class Sesion {
     private static final long HORAS = 12;
     static final String CAMPUS = "/uniatlantico/hermesoft/vortal", BASE = "https://" + MainActivity.HOST;
+    /** En las demás aplicaciones basta pedir cualquier .jsp de su carpeta, aunque no exista: el portal renueva la sesión antes de buscarlo. */
+    static final String TOQUE = "/activa.jsp";
     /** El marco que el portal abre al entrar. */
     static final String MARCO = BASE + CAMPUS + "/iniciarSesion.jsp";
     /** El que abre dentro de aquel después de comprobar la contraseña. */
@@ -84,17 +86,20 @@ final class Sesion {
     /** Se llama al entrar y al dejar la app: si el sistema la mata sin avisar, lo de la última vez ya quedó escrito. */
     void guardar() {
         if (!ajustes.getBoolean("recordar", false) || !ajustes.contains("inicio")) return;
-        ajustes.edit().putLong("uso", System.currentTimeMillis()).apply();
         CookieManager m = CookieManager.getInstance();
         List<String> todas;
         synchronized (carpetas) { todas = new ArrayList<>(carpetas); }
+        ajustes.edit().putLong("uso", System.currentTimeMillis()).putStringSet("carpetas", new LinkedHashSet<>(todas)).apply();
         for (String carpeta : todas) for (String g : galletas(m, BASE + carpeta + "/", carpeta)) m.setCookie(BASE + carpeta + "/", g + "; Max-Age=" + HORAS * 3600);
         m.flush();
         if (viva()) Latido.programar(app); else Latido.parar(app);
     }
 
+    /** Las aplicaciones abiertas la última vez, para avisarles aunque la app ya no esté en memoria. */
+    Set<String> guardadas() { return ajustes.getStringSet("carpetas", Collections.singleton(CAMPUS)); }
+
     void olvidar() {
-        ajustes.edit().remove("inicio").remove("marco").remove("galletas").remove("donde").apply();
+        ajustes.edit().remove("carpetas").remove("inicio").remove("marco").remove("galletas").remove("donde").apply();
         Latido.parar(app);
     }
 

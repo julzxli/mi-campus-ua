@@ -4,3 +4,4 @@ Llega el mapa 3D de la Sede Norte y el botón atrás ya vuelve a donde estabas.
 - **Mi ubicación**: tu punto en el mapa con el GPS del celular, sin gastar datos. Tu posición no se guarda ni se envía.
 - El botón atrás recorre los apartados en orden, y ya no reaparece el que habías dejado.
 - Las notas de cada materia se ven en columnas.
+- **Recordar mi cuenta**: si lo marcas al entrar, la app vuelve a entrar sola cuando la sesión vence. Tu contraseña queda cifrada en tu celular.

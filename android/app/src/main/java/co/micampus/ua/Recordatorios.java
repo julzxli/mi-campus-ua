@@ -31,6 +31,7 @@ public class Recordatorios extends BroadcastReceiver {
         if (PROBAR.equals(i.getAction())) { mostrar(c, "prueba", "Así te vamos a avisar", "Si ves esto, los recordatorios funcionan."); return; }
         // También llega al reiniciar el celular, al actualizar la app y al cambiar la hora: en todos hay que volver a poner la alarma.
         revisar(c);
+        if (!SONAR.equals(i.getAction()) && new Sesion(c).viva()) Latido.programar(c);
     }
 
     private static SharedPreferences datos(Context c) { return c.getSharedPreferences("recordatorios", Context.MODE_PRIVATE); }
