@@ -36,5 +36,18 @@ adb shell wm density reset; adb shell settings put system font_scale 1.0; sleep 
 echo "== La app sigue viva al deslizar"
 adb shell input swipe 160 420 160 180 400; sleep 2; foto despues; echo "proceso: $(adb shell pidof $P)"
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | tee pantallas/actividad.txt; grep -q micampus pantallas/actividad.txt
+
+echo "== Un recordatorio llega con la app cerrada"
+adb root >/dev/null; sleep 4; adb wait-for-device
+adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+D=/data/data/$P/shared_prefs; T=$(( ($(adb shell date +%s | tr -d '\r') + 45) * 1000 ))
+adb shell am force-stop $P; adb shell mkdir -p $D
+echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"lista\">[{&quot;id&quot;:&quot;p&quot;,&quot;cuando&quot;:$T,&quot;titulo&quot;:&quot;Parcial de prueba&quot;,&quot;texto&quot;:&quot;Hoy&quot;}]</string></map>" > prueba/r.xml
+adb push prueba/r.xml $D/recordatorios.xml >/dev/null; adb shell "chown \$(stat -c %u:%g /data/data/$P) $D $D/recordatorios.xml; chmod 660 $D/recordatorios.xml; restorecon -R $D"
+adb shell am broadcast -a android.intent.action.MY_PACKAGE_REPLACED -n $P/.Recordatorios >/dev/null; sleep 3; adb shell input keyevent HOME; adb shell am kill $P
+adb shell dumpsys alarm | grep -m3 "$P.AVISO" || true; echo "proceso antes del aviso: $(adb shell pidof $P)"
+for i in $(seq 20); do adb shell dumpsys notification --noredact | grep -q "Parcial de prueba" && LLEGO=1 && break; sleep 4; done
+adb shell cmd statusbar expand-notifications; sleep 2; foto recordatorio; echo "llegó: ${LLEGO:-no}"; [ -n "$LLEGO" ]
+
 fin; SRV=
 ! grep -q FATAL pantallas/registro.txt
