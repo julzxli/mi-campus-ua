@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
     static final String INICIO = WEB + "#mi-campus";
     static final String PASO = "if (window === top && location.hash === '#mi-campus') location.replace('" + ENTRADA + "');";
     static final Set<String> ORIGEN = Collections.singleton("https://" + HOST);
-    private static final int ARCHIVO = 7, AVISOS = 8;
+    private static final int ARCHIVO = 7, AVISOS = 8, UBICACION = 9;
     private static final long DOCE_HORAS = 12 * 3600_000L;
 
     private final Deque<WebView> ventanas = new ArrayDeque<>();
@@ -62,11 +62,13 @@ public class MainActivity extends Activity {
     private Carga carga;
     private View avance;
     private androidx.webkit.JavaScriptReplyProxy esperaAvisos;
+    private Ubicacion ubicacion;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         ajustes = getSharedPreferences("app", MODE_PRIVATE);
         sesion = new Sesion(this);
+        ubicacion = new Ubicacion(this);
         raiz = new FrameLayout(this);
         raiz.setBackgroundColor(Carga.AZUL);
         raiz.setOnApplyWindowInsetsListener((v, in) -> {
@@ -221,6 +223,10 @@ public class MainActivity extends Activity {
             if (android.os.Build.VERSION.SDK_INT >= 33 && !Recordatorios.permitidas(this)) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, AVISOS);
             else decirAvisos(resp);
         } else if (o.has("ajustesAvisos")) startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        else if (o.has("ubicar")) {
+            if (o.getInt("ubicar") == 0) ubicacion.parar();
+            else if (ubicacion.empezar(resp, o.has("sinPreguntar"))) requestPermissions(Ubicacion.PERMISOS, UBICACION);
+        } else if (o.has("ajustesUbicacion")) Ubicacion.ajustes(this, o.getString("ajustesUbicacion"));
         else return false;
         return true;
     }
@@ -229,6 +235,7 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int cod, String[] permisos, int[] res) {
         super.onRequestPermissionsResult(cod, permisos, res);
+        if (cod == UBICACION) { ubicacion.respondido(); return; }
         if (cod != AVISOS || esperaAvisos == null) return;
         decirAvisos(esperaAvisos);
         esperaAvisos = null;
@@ -314,7 +321,7 @@ public class MainActivity extends Activity {
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (!r.isForMainFrame()) return;
             terminarCarga();
-            String h = "<meta name=viewport content='width=device-width'><style>body{font:17px/1.5 sans-serif;background:#f3f6fb;color:#14233b;padding:28px}a{display:inline-block;background:#0b3a78;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:bold}</style>"
+            String h = "<meta name=uax-sin-red><meta name=viewport content='width=device-width'><style>body{font:17px/1.5 sans-serif;background:#f3f6fb;color:#14233b;padding:28px}a{display:inline-block;background:#0b3a78;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:bold}</style>"
                     + "<h2>No se pudo abrir la página</h2><p>Revisa tu conexión. Si tienes internet, puede que la página de la universidad esté caída.</p><a href='" + INICIO + "'>Reintentar</a> <p><a href='" + ENTRADA + "'>Ir directo al Campus</a></p>";
             v.loadDataWithBaseURL("https://" + HOST + "/", h.replace("<h2>", "<body><h2>"), "text/html", "UTF-8", null);
         }
@@ -370,11 +377,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        ubicacion.pausar(); // con la app en segundo plano no se usa el GPS
         sesion.guardar();
         CookieManager.getInstance().flush();
     }
 
     @Override protected void onDestroy() {
+        ubicacion.parar();
         for (WebView w : ventanas) w.destroy();
         ventanas.clear();
         super.onDestroy();

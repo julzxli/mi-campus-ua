@@ -81,6 +81,7 @@ En Android esto corre en un `WebView`, con el código inyectado antes de que car
 
 - La contraseña se escribe en el formulario original de la universidad. La app no la lee ni la guarda.
 - El tema, la letra, la foto, el apodo, el horario y los recordatorios se quedan en tu dispositivo. Las notas solo salen de la página si descargas el Excel; el promedio y la deuda que ves en Hoy se olvidan al terminar la sesión.
+- «Mi ubicación» usa el GPS solo con el mapa abierto y después de que tocas el botón. La posición no se guarda ni sale del celular.
 - No hay analítica ni anuncios. Aparte de la universidad, la app solo consulta GitHub para buscar versiones nuevas.
 - Antes de instalar una actualización, la app compara el SHA-256 del archivo con el que publica GitHub.
 - "Recordar al cerrar el navegador" viene apagado. Si lo activas, la sesión puede durar hasta 12 horas; no lo hagas en un equipo compartido.
@@ -89,6 +90,7 @@ En Android esto corre en un `WebView`, con el código inyectado antes de que car
 
 - Academusoft maneja una sesión aparte del Campus IT. Mantenemos activa la del Campus, pero la de Academusoft se cierra si la dejas quieta.
 - No hemos visto todas las páginas del portal. Las que no conocemos se dibujan con reglas generales y pueden quedar raras.
+- El mapa cubre solo la Sede Norte. Los pisos marcados «aprox.» son estimados y faltan los salones por dentro.
 - Si la universidad cambia el HTML, algo se puede romper hasta que lo ajustemos.
 
 ¿Una página se ve mal? En la app, ve a **Apariencia → Copiar informe** y pégalo en un [issue](https://github.com/julzxli/mi-campus-ua/issues). El informe lleva la estructura de la página con los textos y los números tapados. Los issues son públicos, así que dale una leída antes de enviarlo.
@@ -101,12 +103,15 @@ En Android esto corre en un `WebView`, con el código inyectado antes de que car
 | `src/app.js` | Dibuja la interfaz y devuelve los clics al portal |
 | `src/lib/academico.js`, `excel.js` | Horario, cálculo de notas y el `.xlsx`, sin librerías |
 | `src/lib/recordatorios.js` | Panel de recordatorios; las alarmas están en `Recordatorios.java` |
+| `src/lib/mapa.js`, `sede-norte.js` | Mapa 3D en WebGL y sus datos; el GPS y la brújula están en `Ubicacion.java` |
 | `src/lib/temas.js`, `escenas.js` | Colores, fuentes y escenas animadas |
 | `src/puente.js`, `entrada.js` | Lo que tiene que correr dentro de la página |
 | `android/` | La app: `WebView`, ventanas, descargas y actualizaciones |
 | `pruebas/` | Réplicas del portal con datos inventados |
 
 La [guía de desarrollo](docs/desarrollo.md) explica cómo compilar, probar y publicar. Los textos para la tienda de Firefox están en [docs/firefox.md](docs/firefox.md).
+
+Los datos del mapa son © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL.
 
 Las fuentes incluidas tienen licencia SIL OFL; los avisos están en [LICENCIAS.txt](src/fuentes/LICENCIAS.txt).
 
