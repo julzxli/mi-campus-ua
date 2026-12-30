@@ -32,6 +32,15 @@ const h = UAX.leerHorario(tabla(['Materia', 'Lunes', 'Martes', 'Miércoles', 'Ju
   { grupo: '70313 - INGENIERÍA FINANCIERA', celdas: ['Grupo : 1', 'Grupo : 1\n507H\n06:31 - 08:30\n26-08-2026\n07-12-2026', '', '', '', 'Grupo : 1\n306H\n02:00 pm - 04:00 pm', '', ''] }]));
 igual(h, [{ dia: 1, ini: 391, fin: 510, materia: 'INGENIERÍA FINANCIERA', salon: '507H', desde: '2026-08-26', hasta: '2026-12-07' }, { dia: 5, ini: 840, fin: 960, materia: 'INGENIERÍA FINANCIERA', salon: '306H' }]);
 
+// Qué sigue: en clase, antes de clase, al terminar y fuera de fechas
+const q = (...f) => UAX.queSigue(h, new Date(...f)), plana = (s) => s.replace(/\u00a0/g, ' ');
+igual([q(2026, 8, 21, 6, 0), q(2026, 8, 21, 7, 0), q(2026, 8, 21, 20, 0), q(2026, 7, 25, 6, 0)].map((x) => [plana(x.titulo), x.sub, x.libre]), [
+  ['Ingeniería Financiera a las 6:31', 'Salón 507H, en 31 min', 'Libre hasta las 6:31'], ['Ingeniería Financiera hasta las 8:30', 'Salón 507H, en clase ahora', 'En clase hasta las 8:30'],
+  ['Ingeniería Financiera el viernes a las 14:00', 'Salón 306H', 'Terminaste por hoy'], ['Ingeniería Financiera el viernes a las 14:00', 'Salón 306H', 'Hoy no tienes clases']]);
+assert.equal(UAX.titulo('INTRODUCCIÓN A LA ADMINISTRACIÓN II'), 'Introducción a la Administración II'); assert.equal(UAX.titulo('Ética'), 'Ética');
+const pg = (...f) => UAX.leerPagos(tabla(['Referencia', 'Total Liquidado', 'Estado'], f));
+assert.equal(pg(['1', '84500', 'PENDIENTE'], ['2', '$ 1.200.000,00', 'Pendiente'], ['3', '5000', 'PAGADO']), 1284500); assert.equal(pg(['1', '84500', 'PAGADO']), 0); assert.equal(pg(['1', '', 'PENDIENTE']), null);
+
 const x = UAX.excelNotas(d, process.argv[3] ?? 'ua', new Date(2026, 11, 29)); assert.equal(x[0], 0x50);
 if (process.argv[2]) { fs.writeFileSync(process.argv[2], x); fs.writeFileSync(process.argv[2] + '.json', JSON.stringify({ r, promedio: UAX.promedio(d) })); }
 console.log('TODO BIEN', x.length, 'bytes');

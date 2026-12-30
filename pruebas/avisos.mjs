@@ -21,13 +21,13 @@ try {
   await clic(f, 'Agregar recordatorio'); await dormir(500); let l = (await men('recordatorios')).pop().recordatorios;
   ok('el recordatorio llega a Android un día antes', l.length === 1 && l[0].cuando === manana - 864e5 && l[0].titulo === 'Parcial de cálculo', JSON.stringify(l)); ok('pide permiso', (await men('pedirAvisos')).length === 1); ok('se quita el aviso de apagadas', !/están apagadas/.test(await texto(f)));
   await foto('propio'); await clic(f, 'Cerrar'); await dormir(300);
-  await clic(f, 'Horario'); await dormir(1100); ok('ofrece recordar las clases', await clic(marco(), 'Recordarme mis clases')); await dormir(500); ok('abre el panel en la pantalla principal', /Avisarme antes de cada clase/.test(await texto(f)), await texto(f));
+  await clic(f, 'Semana'); await dormir(1100); ok('ofrece recordar las clases', await clic(marco(), 'Recordarme mis clases')); await dormir(500); ok('abre el panel en la pantalla principal', /Avisarme antes de cada clase/.test(await texto(f)), await texto(f));
   await p.evaluate(`${S}.querySelector('.hoja .sw input').click()`); await dormir(400); await clic(f, '30 min'); await dormir(400); l = (await men('recordatorios')).pop().recordatorios;
   ok('las clases llegan con día, hora y salón', l.length === 5 && l[0].dia === 1 && l[0].min === 391 && l[0].antes === 30 && l[0].hasta === '2026-12-07' && /6:31 a\.\sm\., salón 507H/.test(l[0].texto), JSON.stringify(l)); await foto('clases');
   const cuantos = (await men('recordatorios')).length; await dormir(1500); ok('guardar no entra en bucle', (await men('recordatorios')).length === cuantos);
   await clic(f, 'Probar en 10 segundos'); ok('prueba', (await men('probarAviso')).length === 1); await clic(f, 'Cerrar'); await dormir(300);
-  await clic(f, 'Menú'); await dormir(300); await clic(f, 'Calificaciones'); await dormir(500); await clic(f, 'Notas del Semestre'); await dormir(1000); const n = marco();
-  ok('lo que falta en cada materia', /Cómo vas[\s\S]*Aprobada[\s\S]*Podrías habilitar/.test(await texto(n)), await texto(n)); await clic(n, 'Descargar en Excel'); await dormir(500);
+  await clic(f, 'Notas'); await dormir(1200); const n = marco(); await clic(n, 'Semáforo'); await dormir(300);
+  ok('lo que falta en cada materia', /Aprobada[\s\S]*Podrías habilitar/.test(await texto(n)), await texto(n)); await clic(n, 'Descargar en Excel'); await dormir(500);
   const g = (await men('guardar')).pop()?.guardar; ok('el Excel llega a Android', g && /^[\w -]{1,60}\.xlsx$/.test(g.nombre) && Buffer.from(g.datos, 'base64').subarray(0, 2).toString() === 'PK'); fs.writeFileSync(`${fotos}/notas.xlsx`, Buffer.from(g.datos, 'base64'));
   ok('ofrece abrir y compartir', /Abrir[\s\S]*Compartir/.test(await texto(n))); await foto('notas');
   await p.evaluate(() => localStorage.setItem('mi-campus:dueno', '[1,2,3,4]')); await p.reload(); await dormir(1200); ok('si entra otra persona se borra', (await p.evaluate(() => localStorage.getItem('mi-campus:horarioU'))) === 'null' && (await men('recordatorios')).pop().recordatorios.length === 0);
