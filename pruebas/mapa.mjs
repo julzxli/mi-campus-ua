@@ -9,7 +9,7 @@ let mal = 0; const ok = (n, v, x = '') => { if (!v) mal++; console.log(v ? 'OK  
 const S = "document.querySelector('uax-app').shadowRoot";
 try {
   const p = await nav.newPage(); p.on('pageerror', (e) => { mal++; console.log('  error:', e.message); }); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-  await p.evaluateOnNewDocument("globalThis.__uaxPrueba=1;globalThis.__m=[];globalThis.__o=new Set();globalThis.UAXNativo={postMessage:(m)=>__m.push(JSON.parse(m)),addEventListener:(t,f)=>__o.add(f),removeEventListener:(t,f)=>__o.delete(f)};" + guion);
+  await p.evaluateOnNewDocument("globalThis.__uaxPrueba=1;try{localStorage.setItem('mi-campus:programa','{\"t\":\"\",\"de\":[]}')}catch{};globalThis.__m=[];globalThis.__o=new Set();globalThis.UAXNativo={postMessage:(m)=>__m.push(JSON.parse(m)),addEventListener:(t,f)=>__o.add(f),removeEventListener:(t,f)=>__o.delete(f)};" + guion);
   await p.goto(B + 'academico.html'); await dormir(900);
   const clic = (t) => p.evaluate(`(()=>{const b=[...${S}.querySelectorAll('button')].filter(b=>[b.innerText.trim(),b.getAttribute('aria-label')].includes(${JSON.stringify(t)})).pop();b?.click();return !!b})()`);
   const ficha = () => p.evaluate(`${S}.querySelector('.mabajo .carta')?.innerText`), men = (k) => p.evaluate(`__m.filter(m=>'${k}' in m)`), android = (m) => p.evaluate((m) => __o.forEach((f) => f({ data: JSON.stringify(m) })), m), foto = (n) => p.screenshot({ path: `${fotos}/${n}.png` });

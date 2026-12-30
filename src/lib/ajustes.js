@@ -26,7 +26,7 @@
     return caja;
   }
 
-  UAX.ajustes = (a, { enPanel, alternar, cuenta, olvidar } = {}) => {
+  UAX.ajustes = (a, { enPanel, alternar, programa, cambiarPrograma, cuenta, olvidar } = {}) => {
     const seg = (clave, ops) => h('div', { class: 'seg', role: 'group' }, ops.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(a[clave] === v), onclick: () => guardar({ [clave]: v }) }, t)));
     const sw = (clave, t, d) => h('label', { class: 'sw' }, h('span', {}, t), h('small', {}, d), h('input', { type: 'checkbox', checked: a[clave], onchange: (e) => guardar({ [clave]: e.target.checked }) }));
     const foto = h('div', { class: 'carta sec' });
@@ -48,6 +48,7 @@
         const m = h('span', { class: 'ag', 'aria-hidden': 'true' }, 'Aa'), b = h('button', { class: 'tema', type: 'button', 'aria-label': 'Letra ' + n, 'aria-pressed': String(a.fuente === id), onclick: () => guardar({ fuente: id }) }, m, n);
         b.style.fontFamily = UAX.familia({ ...a, fuente: id }); return b;
       })), seg('letra', [[1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muy grande']])),
+      programa?.de.length > 1 && h('section', { class: 'sec' }, h('h2', {}, 'Tu programa'), h('div', { class: 'fichas' }, programa.de.map((t) => h('button', { class: 'ficha', type: 'button', 'aria-pressed': String(t === programa.t), onclick: () => cambiarPrograma(t) }, UAX.titulo(t))))),
       h('section', { class: 'sec' }, h('h2', {}, 'Tu foto'), foto),
       h('section', { class: 'sec' }, h('h2', {}, 'Vista'), seg('modo', [['auto', 'Automática'], ['telefono', 'Teléfono'], ['escritorio', 'Escritorio']])),
       h('section', { class: 'sec' }, h('h2', {}, 'Sesión'), h('div', { class: 'carta sec' },
