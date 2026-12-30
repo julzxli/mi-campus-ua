@@ -8,10 +8,12 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Message;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.URLUtil;
@@ -61,11 +63,20 @@ public class MainActivity extends Activity {
     private Cuenta cuenta;
     /** La pantalla de carga después de entrar: una página de la app, con el tema elegido, encima de las del portal. */
     private WebView espera;
+    private static final long LOGO = 2500, LOGO_CORTO = 1700, MINIMO = 1400;
+    /** Desde cuándo se ve esa pantalla (0: todavía no) y si el Campus ya está listo debajo. */
+    private long asomada;
+    private boolean lista;
+    private final Runnable irse = this::soltarEspera;
     private ValueCallback<Uri[]> esperaArchivo;
     private String interfaz;
     private float letra = 1;
     private Carga carga;
     private View avance;
+    /** Lo que tapan las barras del sistema y el recorte de la cámara: arriba, derecha, abajo, izquierda. */
+    private int[] bordes = new int[4];
+    private int teclado;
+    private final java.util.Map<WebView, androidx.webkit.ScriptHandler> guiones = new java.util.WeakHashMap<>();
     private androidx.webkit.JavaScriptReplyProxy esperaAvisos;
     private Ubicacion ubicacion;
 
@@ -77,17 +88,11 @@ public class MainActivity extends Activity {
         ubicacion = new Ubicacion(this);
         raiz = new FrameLayout(this);
         raiz.setBackgroundColor(Carga.AZUL);
-        raiz.setOnApplyWindowInsetsListener((v, in) -> {
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(i.left, i.top, i.right, i.bottom);
-                return WindowInsets.CONSUMED;
-            }
-            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
-            return in.consumeSystemWindowInsets();
-        });
+        raiz.setOnApplyWindowInsetsListener((v, in) -> { medirBordes(in); return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : in.consumeSystemWindowInsets(); });
+        raiz.addOnLayoutChangeListener((v, a, b1, c, d, e, f, g, h) -> { if (c - a != g - e) contarBordes(); }); // al girar cambia el ancho
+        hastaElBorde();
         setContentView(raiz);
-        if (android.os.Build.VERSION.SDK_INT >= 33) // Android 13 en adelante ya no llama a onBackPressed
+        if (Build.VERSION.SDK_INT >= 33) // Android 13 en adelante ya no llama a onBackPressed
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::atras);
         // La letra grande del sistema se la pasamos a la interfaz para que cuadros y texto crezcan juntos.
         letra = Math.max(0.85f, Math.min(2f, getResources().getConfiguration().fontScale));
@@ -106,11 +111,81 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Actualiza \"Android System WebView\" en Play Store para ver Mi Campus UA.", Toast.LENGTH_LONG).show();
 
         // Sin "recordar", cada arranque empieza limpio. Con él se vuelve al inicio del Campus; si el portal ya cerró la sesión, la interfaz pide entrar.
-        if (sesion.hay()) principal.loadUrl(sesion.retomar());
+        if (sesion.hay()) { principal.loadUrl(sesion.retomar()); esperar(); } // al reabrir también se ve la carga del tema
         else {
             sesion.olvidar();
             CookieManager.getInstance().removeAllCookies(x -> principal.loadUrl(INICIO));
         }
+    }
+
+    /** La app se dibuja detrás de la hora y de la barra de gestos: esas barras quedan transparentes, sin franjas de color. */
+    @SuppressWarnings("deprecation")
+    private void hastaElBorde() {
+        android.view.Window w = getWindow();
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        w.setStatusBarContrastEnforced(false);
+        w.setNavigationBarContrastEnforced(false); // sin el velo que Android pone detrás de los tres botones
+        android.view.WindowManager.LayoutParams p = w.getAttributes();
+        p.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        w.setAttributes(p);
+        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
+        else raiz.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void medirBordes(WindowInsets in) {
+        int[] b; int t;
+        if (Build.VERSION.SDK_INT >= 30) {
+            Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            b = new int[]{i.top, i.right, i.bottom, i.left};
+            t = in.getInsets(WindowInsets.Type.ime()).bottom;
+        } else {
+            b = new int[]{in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getStableInsetBottom(), in.getSystemWindowInsetLeft()};
+            t = in.getSystemWindowInsetBottom() > b[2] ? in.getSystemWindowInsetBottom() : 0;
+        }
+        if (t > 0) b[2] = 0; // con el teclado abierto, la barra queda sobre él
+        if (t == teclado && java.util.Arrays.equals(b, bordes)) return;
+        teclado = t;
+        bordes = b;
+        for (WebView w : ventanas) acomodar(w);
+        ((FrameLayout.LayoutParams) avance.getLayoutParams()).topMargin = b[0];
+        avance.requestLayout();
+        raiz.invalidate();
+        contarBordes();
+    }
+
+    /** El Campus se acomoda solo a los bordes; una página de fuera no sabe de ellos y se deja entre las barras. */
+    private void acomodar(WebView w) {
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) w.getLayoutParams();
+        if (p == null) return;
+        boolean fuera = Boolean.TRUE.equals(w.getTag());
+        int[] m = fuera ? new int[]{bordes[3], bordes[0], bordes[1], Math.max(bordes[2], teclado)} : new int[]{0, 0, 0, teclado};
+        if (p.leftMargin == m[0] && p.topMargin == m[1] && p.rightMargin == m[2] && p.bottomMargin == m[3]) return;
+        p.setMargins(m[0], m[1], m[2], m[3]);
+        w.setLayoutParams(p);
+    }
+
+    private String guionBordes() {
+        float an = Math.max(1, raiz.getWidth());
+        return "globalThis.__uaxBordes=[" + bordes[0] / an + "," + bordes[1] / an + "," + bordes[2] / an + "," + bordes[3] / an + "];";
+    }
+
+    /** A las páginas abiertas se les dice ya; a las siguientes, antes de que empiecen. */
+    private void contarBordes() {
+        if (raiz.getWidth() == 0) return;
+        for (WebView w : ventanas) contarBordes(w);
+        if (espera != null) contarBordes(espera);
+    }
+
+    private void contarBordes(WebView w) {
+        if (raiz.getWidth() == 0) return;
+        String g = guionBordes();
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            androidx.webkit.ScriptHandler antes = guiones.put(w, WebViewCompat.addDocumentStartJavaScript(w, g, ORIGEN));
+            if (antes != null) antes.remove();
+        }
+        w.evaluateJavascript("(function r(w,b){try{w.uaxBordes?w.uaxBordes(b):w.__uaxBordes=b;for(var i=0;i<w.frames.length;i++)r(w.frames[i],b)}catch(e){}})(window,(function(){" + g + "return __uaxBordes})())", null);
     }
 
     /** Quita la pantalla de carga y solo entonces busca versiones nuevas. */
@@ -119,7 +194,7 @@ public class MainActivity extends Activity {
         if (c == null) return;
         carga = null;
         pintarFondo(ajustes.getString("color", "#0b3a78"));
-        c.salir(() -> { raiz.removeView(c); Actualizador.buscar(this, false); });
+        c.salir(espera == null ? LOGO : LOGO_CORTO, () -> { raiz.removeView(c); Actualizador.buscar(this, false); });
     }
 
     private void mostrarAvance(int por) {
@@ -141,15 +216,13 @@ public class MainActivity extends Activity {
     private void pintarFondo(String color) {
         if (carga != null) return;
         try {
-            int c = Color.parseColor(color), f = android.os.Build.VERSION.SDK_INT >= 30 ? Color.parseColor(ajustes.getString("fondo", color)) : c;
-            // Desde Android 15 las barras son transparentes: arriba se ve el cielo del tema y abajo el fondo de la hoja.
+            int c = Color.parseColor(color), f = Build.VERSION.SDK_INT >= 30 ? Color.parseColor(ajustes.getString("fondo", color)) : c;
+            // La interfaz ocupa toda la pantalla; esto solo asoma en las páginas de fuera del Campus y detrás del teclado.
             raiz.setBackground(new android.graphics.drawable.ColorDrawable(f) {
                 private final android.graphics.Paint p = new android.graphics.Paint();
-                @Override public void draw(android.graphics.Canvas l) { super.draw(l); p.setColor(c); l.drawRect(0, 0, l.getWidth(), raiz.getPaddingTop(), p); }
+                @Override public void draw(android.graphics.Canvas l) { super.draw(l); p.setColor(c); l.drawRect(0, 0, l.getWidth(), bordes[0], p); }
             });
-            getWindow().setStatusBarColor(c);
-            getWindow().setNavigationBarColor(f);
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
+            if (Build.VERSION.SDK_INT >= 30) {
                 int abajo = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, arriba = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
                 getWindow().getInsetsController().setSystemBarsAppearance((Color.luminance(f) > .5f ? abajo : 0) | (Color.luminance(c) > .5f ? arriba : 0), abajo | arriba);
             }
@@ -157,24 +230,42 @@ public class MainActivity extends Activity {
     }
 
     private void esperar() {
+        lista = false;
+        raiz.removeCallbacks(irse);
         if (espera != null) return;
+        asomada = 0;
         WebView w = espera = nuevaVista();
         w.setAlpha(0);
         raiz.addView(w, carga == null ? raiz.getChildCount() : raiz.indexOfChild(carga), new FrameLayout.LayoutParams(-1, -1));
+        contarBordes(w);
         w.loadUrl("https://" + HOST + CARGA);
-        w.postDelayed(() -> { if (espera == w) quitarEspera(); }, 25_000); // si el portal no responde, se muestra lo que haya
+        w.postDelayed(() -> { if (espera == w) irse.run(); }, 25_000); // si el portal no responde, se muestra lo que haya
     }
 
     /** Entra cuando ya está dibujada, sin destellos, y releva a la entrada de la app si sigue ahí. */
     private void asomarEspera() {
         WebView w = espera;
         w.postVisualStateCallback(2, new WebView.VisualStateCallback() {
-            @Override public void onComplete(long id) { if (espera == w) { w.animate().alpha(1).setDuration(carga == null ? 200 : 0).start(); terminarCarga(); } }
+            @Override public void onComplete(long id) { if (espera != w || asomada > 0) return;
+                asomada = android.os.SystemClock.uptimeMillis() + (carga == null ? 0 : carga.falta(LOGO_CORTO));
+                w.animate().alpha(1).setDuration(carga == null ? 200 : 0).start();
+                terminarCarga();
+                if (lista) quitarEspera();
+            }
         });
     }
 
+    /** Se va cuando el Campus está listo, pero no antes de alcanzar a verse: un destello parecería un error. */
     private void quitarEspera() {
+        lista = true;
+        if (asomada == 0) return; // aún no se dibuja; al asomar se vuelve aquí
+        raiz.removeCallbacks(irse);
+        raiz.postDelayed(irse, Math.max(0, asomada + MINIMO - android.os.SystemClock.uptimeMillis()));
+    }
+
+    private void soltarEspera() {
         WebView w = espera;
+        if (w == null) return;
         espera = null;
         w.animate().cancel();
         w.animate().alpha(0).setStartDelay(180).setDuration(260).withEndAction(() -> { raiz.removeView(w); w.destroy(); }).start();
@@ -189,6 +280,8 @@ public class MainActivity extends Activity {
             w.postDelayed(() -> mostrar(w), 4000);
         }
         ventanas.push(w);
+        acomodar(w);
+        contarBordes(w);
         return w;
     }
 
@@ -215,7 +308,7 @@ public class MainActivity extends Activity {
                     if (o.has("listo")) {
                         if (espera != null) { mostrar(v); quitarEspera(); }
                         // La carga se va solo cuando el login ya está dibujado debajo.
-                        if (carga != null) v.postVisualStateCallback(1, new WebView.VisualStateCallback() {
+                        if (carga != null && espera == null) v.postVisualStateCallback(1, new WebView.VisualStateCallback() {
                             @Override public void onComplete(long id) { terminarCarga(); }
                         });
                         return;
@@ -257,7 +350,7 @@ public class MainActivity extends Activity {
         else if (o.has("estadoAvisos")) decirAvisos(resp);
         else if (o.has("pedirAvisos")) {
             esperaAvisos = resp;
-            if (android.os.Build.VERSION.SDK_INT >= 33 && !Recordatorios.permitidas(this)) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, AVISOS);
+            if (Build.VERSION.SDK_INT >= 33 && !Recordatorios.permitidas(this)) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, AVISOS);
             else decirAvisos(resp);
         } else if (o.has("ajustesAvisos")) startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
         else if (o.has("ubicar")) {
@@ -384,6 +477,8 @@ public class MainActivity extends Activity {
         }
 
         @Override public void onPageStarted(WebView v, String url, Bitmap icono) {
+            v.setTag(!esCampus(Uri.parse(url)) && !url.startsWith("about:"));
+            acomodar(v);
             v.setBackgroundColor(esCampus(Uri.parse(url)) ? Color.parseColor(ajustes.getString("fondo", "#f3f6fb")) : Color.WHITE);
             v.getSettings().setTextZoom(esCampus(Uri.parse(url)) ? 100 : Math.round(letra * 100));
             CookieManager.getInstance().flush();
