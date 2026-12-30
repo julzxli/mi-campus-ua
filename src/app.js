@@ -221,7 +221,19 @@
   // El título de la página ya está en la barra: no se repite.
   const marcoTitulo = () => { try { return window.frameElement?.dataset.uaxTitulo; } catch { return ''; } };
   const barra = () => (modelo.menu ? actual : esTope ? modelo.titulo : marcoTitulo()) || '';
-  const bloques = (bs) => UAX.podar(bs, barra(), modelo.nombre || sessionStorage.getItem(recuerdo)).map((b) => { const d = UAX.leerNotas(b); return d ? tarjetaNotas(d, b) : bloque(b); });
+  // Sin matrícula activa el portal responde una frase suelta en vez de la tabla.
+  const INACTIVA = /matricula (academica )?no (se encuentra|esta) activa/;
+  const esInactiva = (b) => { const t = b.t === 'titulo' || b.t === 'subtitulo' ? b.texto : b.t === 'linea' && b.ps.every((p) => p.c === 'texto') ? b.ps.map((p) => p.texto).join(' ') : ''; return t.length < 200 && INACTIVA.test(plano(t)); };
+  function sinMatricula() {
+    const deHorario = /horario/.test(plano(barra())), { c1, cm, c2 } = UAX.colores(a);
+    return h('div', { class: 'carta permisos', role: 'status' }, h('div', { class: 'lamina', style: `background:linear-gradient(${c1},${cm} 55%,${c2})` }, UAX.miniatura(a, 'recorta')),
+      h('h2', {}, deHorario ? 'Todavía no tienes horario' : 'Todavía no hay nada aquí'), h('p', {}, `Tu matrícula académica no está activa. Cuando se active, aquí verás ${deHorario ? 'tus clases de la semana' : 'esta información'}.`));
+  }
+  const bloques = (bs) => {
+    let l = UAX.podar(bs, barra(), modelo.nombre || sessionStorage.getItem(recuerdo)); const i = l.findIndex(esInactiva);
+    if (i >= 0) l = /horario/.test(plano(barra())) && !l.some((b) => b.t === 'datos' && b.filas.length) ? [l[i]] : l.filter((b, j) => j === i || !esInactiva(b) && !(b.t === 'datos' && !b.filas.length));
+    return l.map((b) => { if (i >= 0 && esInactiva(b)) return sinMatricula(); const d = UAX.leerNotas(b); return d ? tarjetaNotas(d, b) : bloque(b); });
+  };
 
   // ---------- Navegación ----------
   const ICO = [[/horario/, 'horario'], [/consultar matricula/, 'lista'], [/deuda/, 'alerta'], [/calific|nota/, 'notas'], [/liquid|deuda|pago/, 'pagos'], [/hoja de vida|datos pers/, 'persona'], [/pensum|materia/, 'libro'], [/inclusion|matricula/, 'mas'], [/cancelar/, 'quitar'], [/grado/, 'grado'], [/correo/, 'correo'], [/practica/, 'maletin'], [/demanda/, 'lista'], [/academico/, 'libro']];
