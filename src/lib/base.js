@@ -2,7 +2,7 @@
 var UAX = globalThis.UAX = {};
 UAX.api = globalThis.browser ?? globalThis.chrome;
 UAX.ENTRAR = 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp';
-UAX.INICIAL = { on: true, tema: 'ua', luz: 'auto', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, sonido: true, letra: 1, fuente: 'tema' };
+UAX.INICIAL = { on: true, tema: 'ua', luz: 'auto', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, cuenta: true, sonido: true, letra: 1, fuente: 'tema' };
 
 UAX.h = (tag, props, ...hijos) => {
   const el = document.createElement(tag);
@@ -20,6 +20,9 @@ UAX.h = (tag, props, ...hijos) => {
 const TRAZOS = {
   norte: 'M12 3l5 17-5-4-5 4z',
   punto: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v4M12 18v4M2 12h4M18 12h4',
+  lugar: 'M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+  pila: 'M3 8h15v8H3zM21 11v2M10.500 9.500L8.500 12h4l-2 2.500',
+  hecho: 'M5 12.500l4.500 4.500L19 7.500',
   edificio: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3',
   inicio: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',
   horario: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',

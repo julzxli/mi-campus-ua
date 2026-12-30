@@ -89,10 +89,12 @@ final class Carga extends View {
         c.drawText(s, x, y + (1 - a) * 12 * u, p);
     }
 
-    /** Se va con un fundido, después de haberse visto al menos dos segundos y medio. */
-    void salir(Runnable fin) {
-        long falta = inicio == 0 ? 2500 : Math.max(0, 2500 - (SystemClock.uptimeMillis() - inicio));
-        animate().setStartDelay(falta).setDuration(320).alpha(0).scaleX(1.05f).scaleY(1.05f).withEndAction(fin).start();
+    /** Cuánto falta para haberse visto `minimo` milisegundos. */
+    long falta(long minimo) { return inicio == 0 ? minimo : Math.max(0, minimo - (SystemClock.uptimeMillis() - inicio)); }
+
+    /** Se va con un fundido, después de haberse visto al menos ese tiempo. */
+    void salir(long minimo, Runnable fin) {
+        animate().setStartDelay(falta(minimo)).setDuration(320).alpha(0).scaleX(1.05f).scaleY(1.05f).withEndAction(fin).start();
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) { return true; }

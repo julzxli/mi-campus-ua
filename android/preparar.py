@@ -26,7 +26,7 @@ const velo = document.createElement('style'); velo.textContent = {json.dumps(t('
 for (const k of ['alert', 'confirm']) {{ const f = window[k]; window[k] = (m) => f.call(window, UAX.reparar(String(m ?? ''))); }} // repone tildes perdidas
 UAX.nativo = (o) => globalThis.UAXNativo?.postMessage(JSON.stringify(o));
 if (window === top && globalThis.UAXNativo) {{
-  const contar = async () => {{ const a = await UAX.leer(); UAXNativo.postMessage(JSON.stringify({{ recordar: a.recordar, viva: a.viva, color: UAX.colores(a).cab, fondo: UAX.colores(a).fondo }})); }};
+  const contar = async () => {{ const a = await UAX.leer(), c = UAX.colores(a); UAXNativo.postMessage(JSON.stringify({{ recordar: a.recordar, viva: a.viva, color: c.cab, fondo: c.fondo, panel: [c.carta, c.texto, c.suave, c.marca, c.sobre, c.tinte].join(' '), radio: (UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).radio }})); }};
   UAX.api.storage.onChanged.addListener(contar); contar(); setInterval(contar, 3e5); document.addEventListener('visibilitychange', () => {{ if (!document.hidden) contar(); }}); // de día y de noche cambian los colores
 }}
 {t('app.js')}

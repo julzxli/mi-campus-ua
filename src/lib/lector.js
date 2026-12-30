@@ -331,6 +331,21 @@
     const aviso = []; if (dialogo) recorrer(dialogo, aviso);
     return { tipo: menu ? 'academico' : campus || apps.length ? 'campus' : 'pagina', titulo: limpio(document.title), nombre: limpio(nombre), menu, apps, acciones: campus ? leerAcciones() : [], marco: marcos[0], bloques, aviso, salir: buscarSalir() };
   };
+  // La pantalla «Programas» que el portal pone antes de casi todo: una lista, un botón para seguir y nada más.
+  // Si hay cualquier otro control no es esa pantalla, y la decisión queda en manos del estudiante.
+  UAX.leerPrograma = (m) => {
+    if (m.tipo !== 'pagina' || m.aviso.length) return null;
+    const textos = [], ps = [];
+    for (const b of m.bloques) {
+      if (b.t === 'titulo' || b.t === 'subtitulo') textos.push(b.texto); else if (b.t === 'linea') ps.push(...b.ps);
+      else if (b.t === 'pares') b.pares.forEach((x) => { textos.push(x.rot); ps.push(...x.ps); });
+      else if (b.t === 'datos') { b.cab.forEach((c) => textos.push(c.texto)); b.filas.forEach((f) => ps.push(...f.celdas.flat())); } else return null;
+    }
+    const ctl = ps.filter((x) => x.c !== 'texto'), lista = ctl.find((x) => x.c === 'lista')?.el, bot = ctl.find((x) => x.c === 'boton'), t = plano(textos.join(' ') + ' ' + aTexto(ps));
+    if (ctl.length !== 2 || !lista || !bot || lista.multiple || lista.disabled || t.length > 160 || !/\bprogramas?\b/.test(t) || !/^(continuar|ingresar|siguiente|consultar|seleccionar)$/.test(plano(bot.texto))) return null;
+    const opciones = [...lista.options].map((o, k) => ({ k, t: limpio(o.text), no: o.disabled || !o.value })).filter((o) => !o.no && o.t && !/^(-|\.|seleccion|elija|elige|escoja|escoge)/.test(plano(o.t))).map(({ k, t: n }) => ({ k, t: n }));
+    return opciones.length ? { lista, boton: bot.el, opciones } : null;
+  };
   function buscarSalir() {
     return [...document.querySelectorAll('a,[onclick],input[type=image]')].find((e) => visto(e) && !e.closest('uax-app') && /^(salir|cerrar sesion|salir de la aplicacion)$/.test(plano(rotulo(e))));
   }
