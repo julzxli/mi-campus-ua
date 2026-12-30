@@ -57,7 +57,7 @@ final class Sesion {
     /**
      * Los marcos en los que el portal deja al estudiante después de entrar, sin pasar por el formulario. Cada uno se entrega una vez.
      * El portal devuelve a la web a quien pide index.jsp sin venir de su página de carga (miVortal_gen.jsp), así que se retoma
-     * por ahí: ella prepara la sesión y abre el inicio, o avisa que la sesión terminó.
+     * por ahí: ella prepara la sesión y abre el inicio, o avisa (sessionActiva.jsp) que la sesión terminó.
      */
     String marco(Uri u) {
         String pide = BASE + u.getPath();

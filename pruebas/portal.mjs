@@ -29,9 +29,10 @@ const portal = https.createServer({ key: fs.readFileSync(t + '/k'), cert: fs.rea
   if (/^(entradaSegura|inicioSeguro|index)\.jsp$/.test(n) && !si) return va('../valida.jsp');
   if (n === 'entradaSegura.jsp') return sigue('inicioSeguro.jsp');
   if (n === 'inicioSeguro.jsp') return da('<html><frameset rows="0,*"><frame name="topFrame" src="blank.htm"><frame name="mainFrame" src="miVortal_gen.jsp"></frameset></html>');
-  if (n === 'miVortal_gen.jsp') return da('<html><head><title>Campus IT - Cargando Configuracion </title></head><body><form name="form1" method="post" action="index.jsp"></form><iframe src="cargarConfiguracion.jsp" width="0" height="0"></iframe></body></html>');
-  if (n === 'cargarConfiguracion.jsp') return da(`<script>${si ? '' : "parent.document.form1.action='../valida.jsp';"}parent.document.form1.submit()</script>`);
+  if (n === 'miVortal_gen.jsp') return !si ? va('../sessionActiva.jsp') : da('<html><head><title>Campus IT - Cargando Configuracion </title></head><body><form name="form1" method="post" action="index.jsp"></form><iframe src="cargarConfiguracion.jsp" width="0" height="0"></iframe></body></html>');
+  if (n === 'cargarConfiguracion.jsp') return da(`<script>${si ? '' : "parent.document.form1.action='../sessionActiva.jsp';"}parent.document.form1.submit()</script>`);
   if (n === 'index.jsp') return /^(miVortal_gen|index)\.jsp$/.test(viene) ? da(pagina('campus-real.html')) : va('https://www.uniatlantico.edu.co/');
+  if (n === 'sessionActiva.jsp') return da(pagina('sesion-activa.html'));
   if (n === 'valida.jsp') return da('<html><body><p>El Sistema detecta que su sesión ha finalizado</p></body></html>');
   if (n.endsWith('.jsp')) da(''); else r.writeHead(404).end();
 }).on('tlsClientError', (x) => conexiones.push('TLS: ' + x.code)).listen(0, '127.0.0.1');
