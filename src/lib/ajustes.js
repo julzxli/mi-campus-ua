@@ -41,9 +41,9 @@
     verFoto();
     return [
       h('section', { class: 'sec' }, h('h2', {}, 'Tema'), h('div', { class: 'temas' }, Object.entries(UAX.TEMAS).map(([id, t]) => {
-        const i = h('i'); i.style.background = `linear-gradient(${t.cab},${t.cab2})`; i.append(UAX.miniatura(id));
+        const de = { ...a, tema: id }, c = UAX.colores(de), i = h('i', {}, UAX.miniatura(de)); i.style.background = `linear-gradient(${c.c1},${c.cm} 55%,${c.c2})`;
         return h('button', { class: 'tema', type: 'button', 'aria-pressed': String(a.tema === id), onclick: () => guardar({ tema: id }) }, i, t.nombre);
-      }))),
+      })), h('h3', {}, 'Luz'), seg('luz', [['auto', 'Automática'], ['dia', 'Día'], ['noche', 'Noche']]), h('p', { class: 'nota-l' }, 'En automática se oscurece de 6 de la tarde a 6 de la mañana.')),
       h('section', { class: 'sec' }, h('h2', {}, 'Letra'), h('div', { class: 'temas letras' }, Object.entries(UAX.FUENTES).map(([id, [n]]) => {
         const m = h('span', { class: 'ag', 'aria-hidden': 'true' }, 'Aa'), b = h('button', { class: 'tema', type: 'button', 'aria-label': 'Letra ' + n, 'aria-pressed': String(a.fuente === id), onclick: () => guardar({ fuente: id }) }, m, n);
         b.style.fontFamily = UAX.familia({ ...a, fuente: id }); return b;
