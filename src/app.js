@@ -79,7 +79,7 @@
   // ---------- Controles: cada uno acciona el original ----------
   const avisar = (el, ...evs) => evs.forEach((e) => el.dispatchEvent(new Event(e, { bubbles: true })));
   // En la app corremos en la página misma y el clic es directo: el marco del menú puede no tener el puente.
-  const pulsar = (el) => { if (UAX.enApp) el.click(); else el.dispatchEvent(new CustomEvent('uax-pulsar', { bubbles: true })); setTimeout(revisar, 120); };
+  const pulsar = (el) => { if (principal) sessionStorage.removeItem('uax-prog'); if (UAX.enApp) el.click(); else el.dispatchEvent(new CustomEvent('uax-pulsar', { bubbles: true })); setTimeout(revisar, 120); };
   function control(p, rot) {
     const el = p.el;
     if (p.c === 'texto') return h('span', { class: 'tx' + (p.bien ? ' bien' : '') }, p.texto);
@@ -287,9 +287,9 @@
     else if (modelo.tipo === 'campus') { const p = modelo.apps.find((x) => /^academico estudiante/.test(plano(x.texto))); if (p && unaVez('uax-pasa')) { pasando = true; setTimeout(() => pulsar(p.el), 300); setTimeout(() => { pasando = false; pintar(); }, 9e3); } }
     else if (modelo.tipo === 'academico' && !fondo && items().length && unaVez('uax-dia')) { fondo = { cola: [...PASOS] }; setTimeout(leerSiguiente, 600); }
   }
-  const buscando = (k) => !!fondo && (fondo.actual?.k === k || fondo.cola.some((x) => x[0] === k));
+  const buscando = (k) => !!fondo && !fondo.elige && (fondo.actual?.k === k || fondo.cola.some((x) => x[0] === k));
   function leerSiguiente() {
-    if (!fondo || fondo.actual) return;
+    if (!fondo || fondo.actual || fondo.elige) return;
     if (vista !== 'inicio' || document.hidden) { setTimeout(leerSiguiente, 2000); return; }
     const paso = fondo.cola.shift(); if (!paso) { fondo = null; pintar(); return; }
     const [k, cual] = paso, i = cual(), padre = !i && k === 'notas' && padreNotas(), pide = (x) => { fondo.actual.texto = x.texto; pulsar(x.el); };
@@ -306,9 +306,43 @@
   function leido() {
     if (!fondo?.actual) return;
     const { m, texto } = fondo.actual, i = vista === 'pagina' && fondo.luego?.texto === actual && fondo.luego; clearTimeout(fondo.reloj); fondo.actual = fondo.luego = null;
-    if (m) { rotulos.set(m, texto); m.dataset.uaxTitulo = texto; }
+    if (m) { rotulos.set(m, texto); m.dataset.uaxTitulo = texto; if (!programa) UAX.guardar({ programa: { t: '', de: [] } }); } // el portal no preguntó
+    conocido = true;
     if (i) { dejado = null; ponerCarga(false); if (m && texto === i.texto) modelo = leerPagina(); else pedir(i); }
     pintar(); setTimeout(leerSiguiente, 400);
+  }
+  const dato = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }; // promedio y deuda: solo mientras dura la sesión
+  // ---------- Programa ----------
+  // El portal pregunta el programa antes de abrir casi todo. Si hay uno solo se pasa sin preguntar; si hay varios, se elige una vez al entrar.
+  // `programa` = { t: el elegido, de: los que ofrece el portal }.
+  let conocido = !UAX.enApp || !principal || !!dato('uax-dia'), paso = false;
+  const conociendo = () => !conocido && !programa && modelo.tipo === 'academico' && vista === 'inicio';
+  if (!conocido) setTimeout(() => { conocido = true; if (modelo) pintar(); }, 12e3);
+  function pasarPrograma() { // en la página que trae la pregunta
+    if (paso || !a.on) return;
+    const p = UAX.leerPrograma(modelo); if (!p) { if (!principal && modelo.tipo === 'pagina' && modelo.bloques.length) sessionStorage.removeItem('uax-prog'); return; }
+    const de = p.opciones.map((o) => o.t), una = de.length === 1 ? p.opciones[0] : p.opciones.find((o) => o.t === programa?.t), decir = (d) => { try { frameElement?.dispatchEvent(new CustomEvent('uax-programa', { bubbles: true, detail: d })); } catch { /* otro sitio */ } };
+    const recordar = (o) => { if (o && !(de.length === 1 && programa?.de.length > 1) && (programa?.t !== o.t || programa.de.join() !== de.join())) UAX.guardar({ programa: programa = { t: o.t, de } }); };
+    p.boton.addEventListener('click', () => recordar(p.opciones.find((o) => o.k === p.lista.selectedIndex)));
+    if (!una) return decir({ elige: de });
+    if (sessionStorage.getItem('uax-prog')) return; // ya se intentó y el portal volvió a preguntar: queda a la vista
+    sessionStorage.setItem('uax-prog', 1); paso = true; raizHtml.dataset.uaxPaso = 1; recordar(una); decir({ pasa: 1 });
+    if (p.lista.selectedIndex !== una.k) { p.lista.selectedIndex = una.k; avisar(p.lista, 'input', 'change'); }
+    setTimeout(() => pulsar(p.boton), 60); setTimeout(() => { paso = false; delete raizHtml.dataset.uaxPaso; pintar(); }, 12e3);
+  }
+  function preguntaron(e) { // en la pantalla principal, que lee por detrás
+    const { pasa, elige } = e.detail; if (pasa) ponerCarga(true); if (!fondo?.actual) return;
+    clearTimeout(fondo.reloj); if (pasa) { fondo.reloj = setTimeout(leido, 12e3); if (conociendo()) { conocido = true; pintar(); } return; }
+    const i = fondo.luego; fondo.cola.unshift(PASOS.find((x) => x[0] === fondo.actual.k)); fondo.actual = fondo.luego = null; fondo.elige = elige; conocido = true;
+    if (i) { dejado = null; ponerCarga(false); pedir(i); } pintar();
+  }
+  const cambiarPrograma = (t) => { // lo ya leído era del otro programa
+    if (t === programa.t) return; for (const k of ['uax-prom', 'uax-debe']) sessionStorage.removeItem(k);
+    UAX.guardar({ programa: { ...programa, t } }); const i = vista === 'pagina' && items().find((x) => x.texto === actual);
+    if (fondo) fondo.cola = [...PASOS]; else { fondo = { cola: [...PASOS] }; setTimeout(leerSiguiente, 300); } if (i) pedir(i);
+  };
+  function pPrograma() {
+    return { hijos: [ciel('¿Cuál es tu programa?', '', '', true), h('div', { class: 'cuerpo' }, h('div', { class: 'lista' }, fondo.elige.map((t) => renglon({ t: UAX.titulo(t), i: 'grado', f: () => UAX.guardar({ programa: { t, de: fondo.elige } }) }))), h('p', { class: 'nota-l' }, 'Lo eliges una sola vez. Si cambias de programa, lo ajustas en Temas.'))] };
   }
   const nombre = () => a.apodo || (modelo.nombre || sessionStorage.getItem(recuerdo) || '').toLowerCase().split(' ').slice(0, 1).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join('');
   const abrirHoja = (n) => () => { hoja = n; if (n === 'ajustes') pedirCuenta(); pintar(); };
@@ -326,9 +360,9 @@
   const cabecera = (t, atras) => h('div', { class: 'cabe' }, UAX.miniatura(a, 'recorta'), h('div', { class: 't' }, atras && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Volver', onclick: atras }, icono('atras')), h('h1', { class: t.length > 22 ? 'largo' : '' }, t), !atras && accesos(true)), UAX.orilla(a));
 
   // ---------- Recordatorios ----------
-  let avisos = UAX.AVISOS, horarioU = null, permiso = null;
+  let programa = null, avisos = UAX.AVISOS, horarioU = null, permiso = null;
   let borrador = UAX.nuevoAviso(), borrado = false;
-  const cargarAvisos = async () => { const x = await UAX.api.storage.local.get(['avisos', 'horarioU']); avisos = { ...UAX.AVISOS, ...x.avisos }; horarioU = x.horarioU ?? null; };
+  const cargarAvisos = async () => { const x = await UAX.api.storage.local.get(['avisos', 'horarioU', 'programa']); programa = x.programa ?? null; avisos = { ...UAX.AVISOS, ...x.avisos }; horarioU = x.horarioU ?? null; };
   const sincronizar = () => { if (UAX.enApp && principal) UAX.nativo({ recordatorios: UAX.listaAvisos(avisos, horarioU) }); };
   const abrirRecordatorios = () => { borrado = false; hoja = 'recordatorios'; UAX.nativo?.({ estadoAvisos: 1 }); pedirCuenta(); pintar(); };
   // Desde una página dentro de un marco se le pide a la pantalla principal.
@@ -346,7 +380,7 @@
     // Si entra otra persona, lo guardado no es suyo. Se comparan huellas de las palabras del nombre, no el nombre.
     const quien = modelo.tipo === 'academico' && plano(modelo.nombre).split(' ').filter((x) => x.length > 2).map((x) => [...x].reduce((s, c) => (s * 31 + c.charCodeAt(0)) | 0, 7));
     if (quien?.length > 1) UAX.api.storage.local.get('dueno').then(({ dueno }) => {
-      if (dueno && dueno.filter((x) => quien.includes(x)).length < 2) UAX.guardar({ avisos: null, horarioU: null, dueno: quien }), localStorage.removeItem('uax-ultimas'); else if (!dueno) UAX.guardar({ dueno: quien });
+      if (dueno && dueno.filter((x) => quien.includes(x)).length < 2) UAX.guardar({ avisos: null, horarioU: null, programa: null, dueno: quien }), localStorage.removeItem('uax-ultimas'); else if (!dueno) UAX.guardar({ dueno: quien });
     });
   };
   const verRecordatorios = () => UAX.recordatorios(avisos, horarioU, permiso, borrado, {
@@ -386,7 +420,6 @@
   const cerrarSesion = () => { if (UAX.enApp) UAX.nativo({ cuenta: 'parar' }); fondo = null; pulsar(modelo.salir); };
 
   // ---------- Hoy ----------
-  const dato = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }; // promedio y deuda: solo mientras dura la sesión
   const irA = (re) => { const i = items().find((x) => re.test(plano(x.texto))); return i && (() => abrir(i)); };
   const textoHoy = () => {
     const q = horarioU?.clases.length ? UAX.queSigue(horarioU.clases.map((c) => (c.hasta ? c : { ...c, hasta: new Date(horarioU.leido + 140 * 864e5).toISOString().slice(0, 10) }))) : null, hola = nombre() ? `Hola, ${nombre()}` : 'Hola';
@@ -489,7 +522,7 @@
       modelo.acciones?.length > 0 && h('section', { class: 'sec' }, h('h2', {}, 'Tu cuenta'), h('div', { class: 'lista' }, modelo.acciones.map((x) => h('button', { class: 'ren', type: 'button', onclick: () => pulsar(x.el) }, icono({ a: 'alerta', c: 'editar', p: 'menu' }[plano(x.texto)[0]]), h('span', {}, x.texto), flecha())))),
       h('div', { class: 'ps' }, UAX.enApp && h('button', { class: 'btn', type: 'button', onclick: abrirRecordatorios }, icono('campana'), 'Recordatorios'), modelo.salir && h('button', { class: 'btn x', type: 'button', onclick: cerrarSesion }, 'Cerrar sesión')))] };
   }
-  function pPagina() { return { hijos: [principal && cabecera(modelo.titulo || 'Mi Campus UA'), h('div', { class: 'cuerpo' }, bloques(modelo.bloques))] }; }
+  function pPagina() { if (paso) return { hijos: [h('div', { class: 'cuerpo' }, esqueleto())] }; return { hijos: [principal && cabecera(modelo.titulo || 'Mi Campus UA'), h('div', { class: 'cuerpo' }, bloques(modelo.bloques))] }; }
 
   // El panel se baja con el dedo, como en las apps del celular.
   function arrastrar(e) {
@@ -505,7 +538,7 @@
   }
   function verHoja() {
     const marco = (t, ...c) => h('div', { class: 'velo', onclick: (e) => { if (e.target === e.currentTarget && !modelo.aviso?.length) abrirHoja(null)(); } }, h('div', { class: 'hoja', role: 'dialog', 'aria-modal': 'true', 'aria-label': t }, h('header', { onpointerdown: arrastrar }, h('h2', {}, t), hoja && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Cerrar', onclick: abrirHoja(hoja === 'aviso' ? 'recordatorios' : null) }, icono('quitar'))), ...c));
-    if (hoja === 'ajustes') return marco('Apariencia', UAX.ajustes(a, { alternar: () => UAX.guardar({ on: false }), cuenta, olvidar: () => { UAX.nativo({ cuenta: 'olvidar' }); } }));
+    if (hoja === 'ajustes') return marco('Apariencia', UAX.ajustes(a, { alternar: () => UAX.guardar({ on: false }), programa, cambiarPrograma, cuenta, olvidar: () => { UAX.nativo({ cuenta: 'olvidar' }); } }));
     if (hoja === 'recordatorios') return marco('Recordatorios', verRecordatorios());
     if (hoja === 'aviso') return marco(borrador.id ? 'Cambiar recordatorio' : 'Nuevo recordatorio', UAX.editarAviso(avisos, borrador, permiso, { pintar, guardar: (x) => UAX.guardar({ avisos: x }), activar: () => UAX.nativo({ pedirAvisos: 1 }), listo: abrirHoja('recordatorios') }));
     if (hoja === 'carpeta' && modelo.menu) { const c = carpetas().find((x) => x.t === abierto); if (c) return marco(c.t, h('div', { class: 'lista' }, c.l.map(renglon))); }
@@ -528,13 +561,13 @@
     ancha = a.modo === 'telefono' ? false : a.modo === 'escritorio' || innerWidth >= 820;
     const foco = [...lienzo.querySelectorAll('input,select,textarea,button')].indexOf(sombra.activeElement), sc = lienzo.firstChild?.scrollTop ?? 0, sm = sombra.querySelector('.medio')?.scrollTop ?? 0, sh = sombra.querySelector('.hoja')?.scrollTop ?? 0;
     const pilAntes = sombra.querySelector('.nav [aria-current]')?.getBoundingClientRect().left;
-    const p = { entrando: pEntrando, login: pLogin, vencida: pVencida, sinred: pSinRed, otroEquipo: pOtroEquipo, campus: pCampus, academico: pAcademico, pagina: pPagina }[modelo.tipo]();
+    const p = { entrando: pEntrando, login: pLogin, vencida: pVencida, sinred: pSinRed, otroEquipo: pOtroEquipo, campus: pCampus, academico: vista === 'inicio' && fondo?.elige ? pPrograma : conociendo() ? pEntrando : pAcademico, pagina: pPagina }[modelo.tipo]();
     const app = h('div', { class: 'app' + (ancha ? ' ancha' : '') + (p.conMarco ? ' hueco' : '') }, p.hijos, verHoja());
     UAX.vestir(app, a); UAX.vestir(host, a);
     if (a.modo === 'telefono' && innerWidth > 520 && principal && !p.conMarco) { app.style.width = '430px'; app.style.margin = '0 auto'; lienzo.style.cssText = `position:absolute;inset:0;background:${UAX.colores(a).linea}`; } else lienzo.style.cssText = 'position:absolute;inset:0' + (p.conMarco ? ';pointer-events:none' : '');
     host.toggleAttribute('data-hueco', !!p.conMarco);
     // Se anima solo al llegar a una pantalla o abrir un panel, no en cada redibujo.
-    const clave = [modelo.tipo, modelo.titulo, vista, vista === 'pagina' ? actual : ''].join('|'), abierta = hoja || (modelo.aviso?.length ? 'aviso' : null), vieja = !abierta && hojaAntes && sombra.querySelector('.velo');
+    const clave = [modelo.tipo, modelo.titulo, vista, vista === 'pagina' ? actual : fondo?.elige ? 'programa' : ''].join('|'), abierta = hoja || (modelo.aviso?.length ? 'aviso' : null), vieja = !abierta && hojaAntes && sombra.querySelector('.velo');
     const nueva = clave !== claveVista; if (claveVista) pos.set(claveVista, [sc, sm]); app.style.setProperty('--s', sentido);
     if (nueva) app.classList.add(modelo.tipo === 'pagina' || vista !== 'inicio' || (claveVista && modelo.tipo === 'academico') ? 'pasa' : 'entra');
     const otra = abierta !== hojaAntes;
@@ -547,7 +580,7 @@
     const pil = app.querySelector('.nav [aria-current]'); // la marca de la barra viaja hasta la pestaña nueva
     if (pil && pilAntes != null && !calma.matches) { const x = pilAntes - pil.getBoundingClientRect().left; if (x) { pil.querySelector('.pil').animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: 320, easing: CURVA }); pil.querySelector('.ico').animate([{ transform: 'scale(.8)' }, { transform: 'none' }], { duration: 320, easing: CURVA }); } }
     if (esTope) UAX.nativo?.({ dibujada: 1 });
-    const llego = () => principal && !pasando && !(modelo.tipo === 'login' && entrando) && !/^(pagina|entrando)$/.test(modelo.tipo);
+    const llego = () => principal && !pasando && !conociendo() && !(modelo.tipo === 'login' && entrando) && !/^(pagina|entrando)$/.test(modelo.tipo);
     if (llego()) requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { if (llego()) UAX.nativo?.({ listo: 1 }); }, 120))); // ya dibujada; las páginas de paso no cuentan
     if (p.fija) {
       const arr = p.medio.isConnected && vista === 'inicio' ? 0 : app.querySelector('.arriba').offsetHeight, ab = app.querySelector('.abajo')?.offsetHeight ?? 0, lado = app.querySelector('.lado'), izq = lado ? 280 + (parseFloat(host.style.getPropertyValue('--si')) || 0) : 0;
@@ -579,7 +612,7 @@
     if (f === firma && modelo) { modelo = n.menu ? n : modelo; if (dejado && vista === 'pagina' && !sigueElViejo()) pintar(); seguirNotas(); return; }
     const escribe = sombra.activeElement?.matches('input.ent,textarea.ent');
     if (escribe && modelo && Date.now() - ultimaTecla < 900) { clearTimeout(espera); espera = setTimeout(leerYpintar, 950); return; }
-    firma = f; modelo = n; excel = ''; if (n.nombre) sessionStorage.setItem(recuerdo, n.nombre); anotar(); pintar(); anotarSesion(); seguirNotas(); ponerseAlDia();
+    firma = f; modelo = n; excel = ''; if (n.nombre) sessionStorage.setItem(recuerdo, n.nombre); pasarPrograma(); anotar(); pintar(); anotarSesion(); seguirNotas(); ponerseAlDia();
   }
   // En la app: dónde retomar la sesión al reabrir. La respuesta al formulario no se puede volver a pedir; su inicio es index.jsp.
   let anotada;
@@ -607,8 +640,8 @@
       setTimeout(cerrarAviso, UAX.enApp ? 0 : 1800); setTimeout(pintar, 1500); return; // si no se dejó cerrar, queda el botón
     }
     firma = huella(modelo); if (modelo.nombre) sessionStorage.setItem(recuerdo, modelo.nombre);
-    document.body.append(host); mirarMenu(); anotar(); sincronizar();
-    if (principal) document.addEventListener('uax-recordatorios', abrirRecordatorios);
+    document.body.append(host); mirarMenu(); pasarPrograma(); anotar(); sincronizar();
+    if (principal) { document.addEventListener('uax-recordatorios', abrirRecordatorios); document.addEventListener('uax-programa', preguntaron); }
     document.addEventListener('visibilitychange', () => { if (document.hidden) return; alDia(); if (hoja === 'recordatorios') UAX.nativo?.({ estadoAvisos: 1 }); if (/^(ajustes|recordatorios)$/.test(hoja)) pedirCuenta(); });
     if (!vacia) pintar();
     anotarSesion(); if (/^(login|vencida)$/.test(modelo.tipo)) pedirCuenta(); ponerseAlDia();
@@ -617,12 +650,14 @@
   } catch (e) { console.error('[Mi Campus UA]', e); raizHtml.dataset.uax = 'off'; host.remove(); return; }
 
   addEventListener('resize', () => { if (!sombra.activeElement?.matches('input,textarea')) pintar(); });
-  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME' && e.target.hasAttribute('data-uax-marco')) ponerCarga(false); if (e.target.tagName === 'IFRAME') llegoMarco(e.target); if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
+  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME' && !docDe(e.target)?.documentElement?.dataset.uaxPaso) { if (e.target.hasAttribute('data-uax-marco')) ponerCarga(false); llegoMarco(e.target); } if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
   document.addEventListener('uax-carga', () => ponerCarga(true));
   if (!principal) addEventListener('beforeunload', () => { try { frameElement.dispatchEvent(new CustomEvent('uax-carga', { bubbles: true })); } catch { /* otro sitio */ } });
   UAX.api.storage.onChanged.addListener(async (ch) => {
     // Guardar el horario o un recordatorio no cambia la apariencia: no hay que leer ni dibujar todo otra vez.
-    if (Object.keys(ch).every((k) => ['avisos', 'horarioU', 'dueno'].includes(k))) { await cargarAvisos(); sincronizar(); if (hoja === 'recordatorios') pintar(); else alDia(); return; }
+    if (Object.keys(ch).every((k) => ['avisos', 'horarioU', 'dueno', 'programa'].includes(k))) {
+      await cargarAvisos(); sincronizar(); if (fondo?.elige && programa?.t) { fondo.elige = null; pintar(); leerSiguiente(); } else if (hoja === 'recordatorios' || hoja === 'ajustes' && 'programa' in ch) pintar(); else alDia(); return;
+    }
     a = await UAX.leer(); ponerVista(); firma = ''; if (modelo.tipo === 'login') pintar(); else { modelo = leerPagina(); firma = huella(modelo); pintar(); } });
 
 })();
