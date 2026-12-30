@@ -21,6 +21,7 @@ Mi Campus UA abre ese mismo portal, lee lo que trae cada página y lo vuelve a d
 - **Notas** con promedio ponderado, barras y una raya en 3.0. El semáforo calcula cuánto te falta en cada materia, y todo se puede bajar a un Excel con fórmulas.
 - **Todo** lo demás del portal, en tres grupos y con buscador.
 - **Recordatorios** de clases, parciales y entregas, con notificaciones de la propia app.
+- **Sin conexión**: la última copia de tus datos sigue disponible.
 - **Pagos** con el valor y el estado de cada liquidación.
 - **Nueve temas**, cada uno con su paisaje, sus formas y su versión de noche.
 - **Ocho opciones de letra**, tres tamaños y foto de perfil.
@@ -80,7 +81,7 @@ En Android esto corre en un `WebView`, con el código inyectado antes de que car
 ## Tu cuenta y tus datos
 
 - La contraseña se escribe en el formulario original de la universidad. La app la guarda cifrada en tu celular (AES-GCM con una llave de Android Keystore) después de que el portal te deja entrar, y la usa para volver a entrar cuando la sesión vence. Viene activado; al apagar «Recordar mi cuenta» en Apariencia se borra. La extensión nunca la guarda.
-- El tema, la letra, la foto, el apodo, el horario y los recordatorios se quedan en tu dispositivo. Las notas solo salen de la página si descargas el Excel; el promedio y la deuda que ves en Hoy se olvidan al terminar la sesión.
+- El tema, la letra, la foto, el apodo, el horario y los recordatorios se quedan en tu dispositivo. También queda una copia de lo que consultas (notas, pagos, deudas, matrícula y pensum) para verlo sin conexión; se borra al cerrar sesión o si entra otra persona. No sale del celular, salvo que descargues y compartas el Excel.
 - «Mi ubicación» usa el GPS solo con el mapa abierto y después de que tocas el botón. La posición no se guarda ni sale del celular.
 - No hay analítica ni anuncios. Aparte de la universidad, la app solo consulta GitHub para buscar versiones nuevas.
 - Antes de instalar una actualización, la app compara el SHA-256 del archivo con el que publica GitHub.
