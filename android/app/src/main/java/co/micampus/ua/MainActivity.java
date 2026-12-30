@@ -284,7 +284,7 @@ public class MainActivity extends Activity {
             String p = String.valueOf(r.getUrl().getPath());
             if (!esCampus(r.getUrl())) return null;
             sesion.visita(r.getUrl());
-            String marco = r.isForMainFrame() ? sesion.marco(r.getUrl()) : null;
+            String marco = "GET".equals(r.getMethod()) ? sesion.marco(r.getUrl()) : null;
             if (marco != null) return new WebResourceResponse("text/html", "UTF-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"),
                     new java.io.ByteArrayInputStream(marco.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
             if (!p.matches("/uniatlantico/uax-fuentes/[a-z]+\\.(woff2|webp)")) return null;

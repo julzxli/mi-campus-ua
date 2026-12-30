@@ -47,7 +47,7 @@ Antes de `app`, `app-real`, `avisos.mjs` y `tamanos.mjs` hay que correr `python 
 
 ### La sesión al cerrar la app
 
-`node pruebas/portal.mjs 8899` imita el recorrido de entrada del portal (marco, formulario y cookies por carpeta) y sirve de proxy HTTPS para un emulador. Sirve para entrar, cerrar la app, volver a abrirla y ver en `localhost:8899/registro` si siguió adentro o pidió entrar. El emulador debe aceptar su certificado de prueba.
+`node pruebas/portal.mjs 8899` imita el recorrido de entrada del portal (marcos, formularios que se envían solos, página de carga y cookies por carpeta) y sirve de proxy HTTPS para un emulador. Sirve para entrar, cerrar la app, volver a abrirla y ver en `localhost:8899/registro` si siguió adentro o pidió entrar. El emulador debe aceptar su certificado de prueba. Como el real, devuelve a la web a quien pide `index.jsp` sin venir de `miVortal_gen.jsp`; por eso la app retoma por esa página.
 
 Cuando aparezca una página que se lee mal, agrega su estructura a `pruebas/paginas` con datos falsos y corrige el lector contra ella. Nunca subas una página real: trae nombre, documento y notas de alguien.
 
