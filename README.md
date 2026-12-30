@@ -18,6 +18,8 @@ Mi Campus UA abre ese mismo portal, lee lo que trae cada página y lo vuelve a d
 
 - **Horario** por días, con las horas libres entre clases.
 - **Notas** en tarjetas, con la definitiva a la vista y lo perdido en rojo.
+- **Lo que te falta** en cada materia para pasar, con un Excel de fórmulas que puedes ajustar.
+- **Recordatorios** de clases, parciales y entregas, con notificaciones de la propia app.
 - **Pagos** con el valor y el estado de cada liquidación.
 - **Seis temas** con una escena que reacciona al tocarla.
 - **Ocho opciones de letra**, tres tamaños y foto de perfil.
@@ -77,7 +79,7 @@ En Android esto corre en un `WebView`, con el código inyectado antes de que car
 ## Tu cuenta y tus datos
 
 - La contraseña se escribe en el formulario original de la universidad. La app no la lee ni la guarda.
-- El tema, la letra, la foto y el apodo se quedan en tu dispositivo.
+- El tema, la letra, la foto, el apodo, el horario y los recordatorios se quedan en tu dispositivo. Las notas solo salen de la página si descargas el Excel.
 - No hay analítica ni anuncios. Aparte de la universidad, la app solo consulta GitHub para buscar versiones nuevas.
 - Antes de instalar una actualización, la app compara el SHA-256 del archivo con el que publica GitHub.
 - "Recordar al cerrar el navegador" viene apagado. Si lo activas, la sesión puede durar hasta 12 horas; no lo hagas en un equipo compartido.
@@ -96,6 +98,8 @@ En Android esto corre en un `WebView`, con el código inyectado antes de que car
 |---|---|
 | `src/lib/lector.js` | Convierte cada página del portal en datos |
 | `src/app.js` | Dibuja la interfaz y devuelve los clics al portal |
+| `src/lib/academico.js`, `excel.js` | Horario, cálculo de notas y el `.xlsx`, sin librerías |
+| `src/lib/recordatorios.js` | Panel de recordatorios; las alarmas están en `Recordatorios.java` |
 | `src/lib/temas.js`, `escenas.js` | Colores, fuentes y escenas animadas |
 | `src/puente.js`, `entrada.js` | Lo que tiene que correr dentro de la página |
 | `android/` | La app: `WebView`, ventanas, descargas y actualizaciones |
