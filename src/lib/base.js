@@ -2,7 +2,7 @@
 var UAX = globalThis.UAX = {};
 UAX.api = globalThis.browser ?? globalThis.chrome;
 UAX.ENTRAR = 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp';
-UAX.INICIAL = { on: true, tema: 'ua', luz: 'auto', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, sonido: true, letra: 1, fuente: 'tema' };
+UAX.INICIAL = { on: true, tema: 'ua', luz: 'auto', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, cuenta: true, sonido: true, letra: 1, fuente: 'tema' };
 
 UAX.h = (tag, props, ...hijos) => {
   const el = document.createElement(tag);

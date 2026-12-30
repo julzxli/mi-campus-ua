@@ -17,6 +17,7 @@ const portal = https.createServer({ key: fs.readFileSync(t + '/k'), cert: fs.rea
   const u = new URL(q.url, 'https://' + q.headers.host), c = (q.headers.cookie ?? '').split('; ').filter((x) => x.startsWith('JSESSIONID=')).map((x) => x.slice(11))[0];
   if (u.hostname.startsWith('www.')) return conexiones.push('web'), r.writeHead(200, { 'content-type': 'text/html' }).end('<html><body>web</body></html>');
   const raiz = u.pathname.startsWith(V) ? V : u.pathname.startsWith(A) ? A : null, n = path.basename(u.pathname); if (!raiz) return r.writeHead(404).end();
+  if (raiz === A && n !== 'valida.jsp') { registro.push('Académico ' + n); const f = path.join(aqui, 'paginas', n === 'inicioSeguro.jsp' ? 'ctr.html' : n); if (!fs.existsSync(f)) return r.writeHead(404).end(); return r.writeHead(200, { 'content-type': n.endsWith('svg') ? 'image/svg+xml' : 'text/html; charset=utf-8' }).end(fs.readFileSync(f)); }
   let id = c?.startsWith(raiz === V ? 'V' : 'A') ? c : null; const cab = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' };
   if (!id || !dentro.has(id) && n !== 'val_user.jsp') { id ??= (raiz === V ? 'V' : 'A') + randomBytes(8).toString('hex'); cab['set-cookie'] = `JSESSIONID=${id}; Path=${raiz.slice(0, -1)}; Secure; HttpOnly`; }
   const si = dentro.has(id), va = (a) => { registro.push(`${q.method} ${n} -> ${a}`); r.writeHead(302, { ...cab, location: a }).end(); }, da = (h) => { registro.push(`${q.method} ${n} ${si ? 'dentro' : 'fuera'}`); r.writeHead(200, cab).end(h); };
@@ -31,7 +32,7 @@ const portal = https.createServer({ key: fs.readFileSync(t + '/k'), cert: fs.rea
   if (n === 'inicioSeguro.jsp') return da('<html><frameset rows="0,*"><frame name="topFrame" src="blank.htm"><frame name="mainFrame" src="miVortal_gen.jsp"></frameset></html>');
   if (n === 'miVortal_gen.jsp') return !si ? va('../sessionActiva.jsp') : da('<html><head><title>Campus IT - Cargando Configuracion </title></head><body><form name="form1" method="post" action="index.jsp"></form><iframe src="cargarConfiguracion.jsp" width="0" height="0"></iframe></body></html>');
   if (n === 'cargarConfiguracion.jsp') return da(`<script>${si ? '' : "parent.document.form1.action='../sessionActiva.jsp';"}parent.document.form1.submit()</script>`);
-  if (n === 'index.jsp') return /^(miVortal_gen|index)\.jsp$/.test(viene) ? da(pagina('campus-real.html')) : va('https://www.uniatlantico.edu.co/');
+  if (n === 'index.jsp') return /^(miVortal_gen|index)\.jsp$/.test(viene) ? da(pagina('campus-real.html').replace(/abrirPopAplicacion\(n\)\{/, `$&window.open('${A}inicioSeguro.jsp');`)) : va('https://www.uniatlantico.edu.co/');
   if (n === 'sessionActiva.jsp') return da(pagina('sesion-activa.html'));
   if (n === 'valida.jsp') return da('<html><body><p>El Sistema detecta que su sesión ha finalizado</p></body></html>');
   if (n.endsWith('.jsp')) da(''); else r.writeHead(404).end();

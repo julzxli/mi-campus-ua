@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
     static final String HOST = "campusit.uniatlantico.edu.co";
     static final String ENTRADA = "https://" + HOST + "/uniatlantico/hermesoft/vortal/login.jsp";
     static final String DOMINIO = "uniatlantico.edu.co";
+    /** No existe en el portal: la responde la app (shouldInterceptRequest). */
+    static final String CARGA = "/uniatlantico/uax-carga";
     static final String WEB = "https://www." + DOMINIO + "/";
     /** Recorrido oficial: se entra por la web de la universidad y desde ella al Campus IT. */
     static final String INICIO = WEB + "#mi-campus";
@@ -57,6 +59,8 @@ public class MainActivity extends Activity {
     private SharedPreferences ajustes;
     private Sesion sesion;
     private Cuenta cuenta;
+    /** La pantalla de carga después de entrar: una página de la app, con el tema elegido, encima de las del portal. */
+    private WebView espera;
     private ValueCallback<Uri[]> esperaArchivo;
     private String interfaz;
     private float letra = 1;
@@ -119,7 +123,7 @@ public class MainActivity extends Activity {
     }
 
     private void mostrarAvance(int por) {
-        if (carga != null) return;
+        if (carga != null || espera != null) return;
         if (por < 100 && avance.getAlpha() == 0) { avance.animate().cancel(); avance.setScaleX(0); avance.setAlpha(1); }
         avance.bringToFront();
         avance.animate().scaleX(por / 100f).alpha(por < 100 ? 1 : 0).setStartDelay(0).setDuration(por < 100 ? 220 : 380).start();
@@ -152,7 +156,43 @@ public class MainActivity extends Activity {
         } catch (IllegalArgumentException ignorado) { }
     }
 
+    private void esperar() {
+        if (espera != null) return;
+        WebView w = espera = nuevaVista();
+        w.setAlpha(0);
+        raiz.addView(w, carga == null ? raiz.getChildCount() : raiz.indexOfChild(carga), new FrameLayout.LayoutParams(-1, -1));
+        w.loadUrl("https://" + HOST + CARGA);
+        w.postDelayed(() -> { if (espera == w) quitarEspera(); }, 25_000); // si el portal no responde, se muestra lo que haya
+    }
+
+    /** Entra cuando ya está dibujada, sin destellos, y releva a la entrada de la app si sigue ahí. */
+    private void asomarEspera() {
+        WebView w = espera;
+        w.postVisualStateCallback(2, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long id) { if (espera == w) { w.animate().alpha(1).setDuration(carga == null ? 200 : 0).start(); terminarCarga(); } }
+        });
+    }
+
+    private void quitarEspera() {
+        WebView w = espera;
+        espera = null;
+        w.animate().cancel();
+        w.animate().alpha(0).setStartDelay(180).setDuration(260).withEndAction(() -> { raiz.removeView(w); w.destroy(); }).start();
+    }
+
     private WebView nuevaVentana() {
+        WebView w = nuevaVista();
+        raiz.addView(w, ventanas.size(), new FrameLayout.LayoutParams(-1, -1));
+        if (!ventanas.isEmpty()) { // las ventanas del portal esperan ocultas a estar dibujadas; si se cierran antes, no se ven
+            w.setAlpha(0);
+            w.setTranslationY(48 * getResources().getDisplayMetrics().density);
+            w.postDelayed(() -> mostrar(w), 4000);
+        }
+        ventanas.push(w);
+        return w;
+    }
+
+    private WebView nuevaVista() {
         WebView w = new WebView(this);
         WebSettings s = w.getSettings();
         s.setTextZoom(100);
@@ -171,7 +211,9 @@ public class MainActivity extends Activity {
             WebViewCompat.addWebMessageListener(w, "UAXNativo", ORIGEN, (v, m, origen, principal, resp) -> {
                 try {
                     JSONObject o = new JSONObject(m.getData());
+                    if (o.has("entrando")) { esperar(); return; }
                     if (o.has("listo")) {
+                        if (espera != null) { mostrar(v); quitarEspera(); }
                         // La carga se va solo cuando el login ya está dibujado debajo.
                         if (carga != null) v.postVisualStateCallback(1, new WebView.VisualStateCallback() {
                             @Override public void onComplete(long id) { terminarCarga(); }
@@ -179,7 +221,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                     if (o.has("sesion")) { if (!o.getString("sesion").isEmpty()) cuenta.entro(); sesion.anotar(o.getString("sesion"), o.optBoolean("marco")); return; }
-                    if (o.has("dibujada")) { mostrar(v); return; }
+                    if (o.has("dibujada")) { if (v == espera) asomarEspera(); else mostrar(v); return; }
                     if (o.has("mensaje")) { Toast.makeText(this, o.getString("mensaje"), Toast.LENGTH_SHORT).show(); return; }
                     if (o.has("copiar")) {
                         getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Informe", o.getString("copiar")));
@@ -200,13 +242,6 @@ public class MainActivity extends Activity {
         w.setWebViewClient(new Cliente());
         w.setWebChromeClient(new Cromo());
         w.setDownloadListener((url, agente, disp, mime, tam) -> descargar(url, agente, disp, mime));
-        raiz.addView(w, ventanas.size(), new FrameLayout.LayoutParams(-1, -1));
-        if (!ventanas.isEmpty()) { // las ventanas del portal esperan ocultas a estar dibujadas; si se cierran antes, no se ven
-            w.setAlpha(0);
-            w.setTranslationY(48 * getResources().getDisplayMetrics().density);
-            w.postDelayed(() -> mostrar(w), 4000);
-        }
-        ventanas.push(w);
         return w;
     }
 
@@ -312,6 +347,7 @@ public class MainActivity extends Activity {
             String p = String.valueOf(r.getUrl().getPath());
             if (!esCampus(r.getUrl())) return null;
             sesion.visita(r.getUrl());
+            if (p.equals(CARGA)) return new WebResourceResponse("text/html", "UTF-8", new java.io.ByteArrayInputStream("<!DOCTYPE html><html><head><title>Mi Campus UA</title></head><body></body></html>".getBytes()));
             String marco = "GET".equals(r.getMethod()) ? sesion.marco(r.getUrl()) : null;
             if (marco != null) return new WebResourceResponse("text/html", "UTF-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"),
                     new java.io.ByteArrayInputStream(marco.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
@@ -405,6 +441,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         ubicacion.parar();
+        if (espera != null) { espera.destroy(); espera = null; }
         for (WebView w : ventanas) w.destroy();
         ventanas.clear();
         super.onDestroy();

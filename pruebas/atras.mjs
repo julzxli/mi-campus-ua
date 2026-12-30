@@ -8,7 +8,7 @@ const nav = await pp.launch({ executablePath: process.env.CHROME || 'C:/Program 
 let mal = 0; const ok = (n, v, x = '') => { if (!v) mal++; console.log(v ? 'OK  ' : 'MAL ', n, v ? '' : x); }, dormir = (t) => new Promise((r) => setTimeout(r, t));
 const S = "document.querySelector('uax-app').shadowRoot";
 try {
-  const p = await nav.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument('globalThis.__uaxPrueba=1;' + guion);
+  const p = await nav.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument("globalThis.__uaxPrueba=1;for(const k of ['uax-pasa','uax-dia'])sessionStorage.setItem(k,1);" + guion);
   await p.goto(B + 'academico.html'); await dormir(900);
   const clic = (t) => p.evaluate(`(()=>{const b=[...${S}.querySelectorAll('button')].filter(b=>[b.innerText.trim(),b.getAttribute('aria-label')].includes(${JSON.stringify(t)})).pop();b?.click();return !!b})()`);
   // Título de arriba y qué página se ve en el marco ('' si no hay ninguna al frente).
