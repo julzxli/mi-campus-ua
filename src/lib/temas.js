@@ -10,30 +10,32 @@
     caribe: { nombre: 'Caribe', dia: '#dcf3f1 #ffffff #0c3338 #44666a #b9dedb #006d75 #ffffff #c9ebe8 #00626d #007b83 #5cc4c4 #e2603f', noche: '#07201f #0e302f #e2f7f5 #96bfbd #1d4a49 #6fd6d0 #05302f #164341 #00272e #00444d #0b6e78 #ffc65c', titulo: ['nunito', 800, 1.0, '-.02em'], letra: 'nunito', radio: 20, carta: '30px 8px 30px 8px', borde: '0', corte: '', barra: '28px 10px 28px 10px', activo: '22px 8px 22px 8px', tira: '12px 4px 12px 4px' },
     lavanda: { nombre: 'Lavanda', dia: '#efe8fb #ffffff #2c2147 #5f537f #d5c7f2 #5f3fae #ffffff #e2d6f9 #523499 #6b4bbd #c0a5f2 #8f6adf', noche: '#17112a #231a3d #efe9fd #b3a5d6 #443573 #c3aaff #231052 #332654 #1c1140 #33206b #5b43a6 #c3aaff', titulo: ['lora', 600, 0.93, '-.02em'], letra: 'hiper', radio: 20, carta: '30px 30px 8px 8px', borde: '1px solid var(--linea)', corte: '', barra: '26px 26px 10px 10px', activo: '20px 20px 6px 6px', tira: '6px' },
     tablero: { nombre: 'Tablero', dia: '#f1f6f2 #ffffff #1d2b26 #52655d #7f978c #1f5c46 #ffffff #d6e7dd #174a38 #1f5c46 #2d7559 #a86a35', noche: '#141a18 #1d2522 #eef5f0 #a5b8af #566b61 #f5e08a #2a2408 #2b3833 #161b1a #232b29 #303b38 #f5e08a', titulo: ['caveat', 700, 1.24, '0'], letra: 'hiper', radio: 8, carta: '255px 18px 225px 18px/18px 225px 18px 255px', borde: '2px solid var(--linea)', corte: '', barra: '6px', activo: '10px 3px 12px 4px', tira: '6px 2px 8px 3px', madera: true },
-    gatito: { nombre: 'Gatito', dia: '#ffece4 #ffffff #3d1611 #7f4d46 #f3c8ba #b0372a #ffffff #ffd9cb #a03024 #bf4632 #f7a766 #e2603f', noche: '#1a1020 #2a1a30 #fdeae6 #cdaab5 #553a5c #ff9f85 #3d1108 #42293f #1d0f2e #3a1d4e #8a3f66 #ffd34f', titulo: ['grotesk', 700, 0.98, '-.035em'], letra: 'nunito', radio: 20, carta: '20px 20px 20px 4px', borde: '0', corte: '', barra: '30px', activo: '24px 24px 24px 6px', tira: '20px' }
+    gatito: { nombre: 'Gatito', dia: '#ffece4 #ffffff #3d1611 #7f4d46 #f3c8ba #b0372a #ffffff #ffd9cb #a03024 #bf4632 #f7a766 #e2603f', noche: '#1a1020 #2a1a30 #fdeae6 #cdaab5 #553a5c #ff9f85 #3d1108 #42293f #1d0f2e #3a1d4e #8a3f66 #ffd34f', titulo: ['grotesk', 700, 0.98, '-.035em'], letra: 'nunito', radio: 20, carta: '20px 20px 20px 4px', borde: '0', corte: '', barra: '30px', activo: '24px 24px 24px 6px', tira: '20px' },
+    emo: { nombre: 'Alternativo', dia: '#e6e5ea #ffffff #15131a #565360 #b9b6c4 #1c1923 #ffffff #d6d4dd #cfced6 #dbdae1 #efeef3 #4b5a86', noche: '#050608 #101217 #f2f4f8 #a4a9b6 #343946 #dfe4ee #101217 #242832 #000000 #07090d #232936 #a9bbe6', titulo: ['gotisch', 600, 1.12, '-.01em'], letra: 'grotesk', radio: 4, carta: '0', borde: '0', corte: 'polygon(0 0,22px 5px,calc(100% - 22px) 5px,100% 0,calc(100% - 5px) 22px,calc(100% - 5px) calc(100% - 22px),100% 100%,calc(100% - 22px) calc(100% - 5px),22px calc(100% - 5px),0 100%,5px calc(100% - 22px),5px 22px)', barra: '4px', activo: '2px', tira: '1px', cielo: '#15131a' }
   };
   // «Automática» usa la noche de 6 de la tarde a 6 de la mañana.
   UAX.esNoche = (a, d = new Date()) => a.luz === 'noche' || (a.luz !== 'dia' && (d.getHours() < 6 || d.getHours() >= 18));
   UAX.colores = (a) => {
     const t = UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua, n = UAX.esNoche(a), c = Object.fromEntries((n ? t.noche : t.dia).split(' ').map((x, i) => [CLAVES[i], x]));
     const oscuro = !!t.oscuro || n;
-    return { ...c, oscuro, noche: n, cab: c.c1, dk: t.madera ? (n ? '#4a301b' : '#7d4a20') : t.oscuro ? c.carta : n ? c.tinte : c.marca, dt: t.madera ? '#fff3dc' : oscuro ? c.marca : c.sobre };
+    return { ...c, oscuro, noche: n, cab: c.c1, ct: (!n && t.cielo) || '#fff', dk: t.madera ? (n ? '#4a301b' : '#7d4a20') : t.oscuro ? c.carta : n ? c.tinte : c.marca, dt: t.madera ? '#fff3dc' : oscuro ? c.marca : c.sobre };
   };
 
   // Fuentes que viajan dentro de la app (licencia libre OFL). El navegador solo lee la que se usa.
   UAX.FUENTES = { tema: ['Del tema'], sistema: ['Del sistema', 'system-ui, sans-serif'], nunito: ['Redonda'], baloo: ['Divertida'], grotesk: ['Moderna'], lora: ['Clásica', '"uax-lora", serif'], hiper: ['Fácil de leer'], caveat: ['A mano'] };
   const pila = (n) => UAX.FUENTES[n]?.[1] ?? `"uax-${n}", system-ui, sans-serif`;
   UAX.familia = (a) => (!UAX.FUENTES[a.fuente] || a.fuente === 'tema' ? pila((UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).letra) : pila(a.fuente));
+  // Archivos de src/fuentes: letras y las dos imágenes de cromo del tema Alternativo.
+  UAX.archivo = (n) => (UAX.enApp ? '/uniatlantico/uax-fuentes/' : UAX.api.runtime.getURL('fuentes/')) + n;
   UAX.ponerFuentes = () => {
     if (document.querySelector('style[data-uax-fuentes]')) return;
-    const base = UAX.enApp ? '/uniatlantico/uax-fuentes/' : UAX.api.runtime.getURL('fuentes/');
-    document.head.append(UAX.h('style', { 'data-uax-fuentes': '' }, Object.keys(UAX.FUENTES).slice(2).map((n) => `@font-face{font-family:"uax-${n}";src:url("${base}${n}.woff2") format("woff2");font-weight:200 800;font-display:swap;${n === 'caveat' ? 'size-adjust:125%' : ''}}`).join('')));
+    document.head.append(UAX.h('style', { 'data-uax-fuentes': '' }, [...Object.keys(UAX.FUENTES).slice(2), 'gotisch'].map((n) => `@font-face{font-family:"uax-${n}";src:url("${UAX.archivo(n + '.woff2')}") format("woff2");font-weight:200 800;font-display:swap;${n === 'caveat' ? 'size-adjust:125%' : ''}}`).join('')));
   };
   UAX.vestir = (el, a) => {
     const t = UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua, c = UAX.colores(a), propia = UAX.FUENTES[a.fuente] && a.fuente !== 'tema', [ft, pt, et, lt] = t.titulo;
     const [ok, okf, av, avf, mal] = c.oscuro ? ['#8fe0ab', '#1d3a2b', '#f5cf82', '#40351c', '#ffa79e'] : ['#17653a', '#dff3e5', '#7a4a00', '#fdeccb', '#a92a1f'];
     const raya = c.noche ? '#1d2623' : '#dfeae3';
-    const v = { ok, okf, av, avf, mal, ct: '#fff', fuente: UAX.familia(a), ft: propia ? UAX.familia(a) : pila(ft), pt: propia ? 700 : pt, et: propia ? 1 : et, lt: propia ? '-.015em' : lt,
+    const v = { ok, okf, av, avf, mal, ct: c.ct, fuente: UAX.familia(a), ft: propia ? UAX.familia(a) : pila(ft), pt: propia ? 700 : pt, et: propia ? 1 : et, lt: propia ? '-.015em' : lt,
       radio: t.radio + 'px', rc: t.carta, bc: t.borde, cl: t.corte || 'none', rd: t.barra, ri: t.activo, rb: t.tira, trama: t.madera ? `repeating-linear-gradient(0deg,transparent 0 23px,${raya} 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,${raya} 23px 24px)` : 'none',
       letra: 16 * (a.letra || 1) * (globalThis.__uaxEscala || 1) + 'px' };
     for (const k of [...CLAVES, 'cab', 'dk', 'dt']) v[k] = c[k];

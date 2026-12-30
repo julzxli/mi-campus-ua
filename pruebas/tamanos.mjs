@@ -3,7 +3,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 const H = process.argv[2], aqui = path.dirname(fileURLToPath(import.meta.url)), pp = createRequire(path.join(H, 'x.js'))('puppeteer-core');
 const D = path.join(H, 'tam'); fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D);
 const guion = fs.readFileSync(path.join(aqui, '../android/app/src/main/assets/campus.js'), 'utf8');
-const srv = http.createServer((q, r) => { const n = path.basename(q.url.split('?')[0]), f = path.join(aqui, n.endsWith('.woff2') ? '../src/fuentes' : 'paginas', n); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': f.endsWith('svg') ? 'image/svg+xml' : 'text/html; charset=utf-8' }).end(fs.readFileSync(f)); });
+const srv = http.createServer((q, r) => { const n = path.basename(q.url.split('?')[0]), f = path.join(aqui, /\.(woff2|webp)$/.test(n) ? '../src/fuentes' : 'paginas', n); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': f.endsWith('svg') ? 'image/svg+xml' : 'text/html; charset=utf-8' }).end(fs.readFileSync(f)); });
 await new Promise((r) => srv.listen(0, r)); const B = `http://localhost:${srv.address().port}/`;
 const nav = await pp.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: process.env.CHROME ? ['--no-sandbox'] : [] });
 const CASOS = [[280, 653, 3, 1], [320, 568, 2, 1], [320, 640, 1.5, 1.3], [360, 740, 3, 1], [360, 740, 3, 1.5], [393, 851, 2.75, 1], [412, 915, 2.6, 1.3], [480, 960, 2, 1], [600, 960, 1.5, 1], [740, 360, 3, 1], [800, 1280, 1.5, 1], [840, 1200, 2, 1.3], [1024, 768, 1, 1], [360, 800, 3, 2], [280, 653, 3, 1.3], [411, 731, 2.6, .85]];
@@ -24,7 +24,7 @@ let mal = 0; const dormir = (t) => new Promise((r) => setTimeout(r, t));
   const tapa = await p.evaluate(() => { const s = document.querySelector('uax-app').shadowRoot, c = s.querySelector('.caja').getBoundingClientRect(), e = s.elementFromPoint(c.left + c.width / 2, c.top + 8); return e?.closest('.caja') ? '' : e?.className || 'nada'; });
   if (tapa) { mal++; console.log('MAL login tapado por', tapa); } else console.log('OK login visible');
   await p.goto(B + 'academico.html');
-  for (const tema of ['ua', 'rosa', 'osito', 'noche', 'caribe', 'lavanda', 'tablero', 'gatito']) {
+  for (const tema of ['ua', 'rosa', 'osito', 'noche', 'caribe', 'lavanda', 'tablero', 'gatito', 'emo']) {
     await p.evaluate((x) => localStorage.setItem('mi-campus:tema', JSON.stringify(x)), tema); await p.goto(B + 'academico.html'); await dormir(950); await p.screenshot({ path: path.join(D, 'tema-' + tema + '.png'), clip: { x: 0, y: 0, width: 390, height: 480 } });
     await p.mouse.click(200, 215); await dormir(60);
     // Se lee antes de capturar (las chispas duran menos de 1 s) y se congela a mitad para la foto.

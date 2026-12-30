@@ -1,11 +1,5 @@
-Mi Campus UA tiene cara nueva.
+Llega el tema Alternativo.
 
-- Hoy: tu próxima clase, el salón y cuánto falta.
-- Semana: el horario completo por horas.
-- Notas: promedio, barras, semáforo de lo que te falta y Excel para descargar.
-- Todo: las demás opciones, con buscador.
-- Recordatorios de clases, parciales y entregas.
-- Ocho temas rediseñados, con día y noche. Llegan Tablero y Gatito.
-- Entrada nueva con el logo de la universidad.
-
-Abre Semana una vez para que Hoy conozca tu horario.
+- Alternativo: cromo sobre negro de noche y tinta sobre gris de día, con espinas en las tarjetas y títulos góticos. Está en Apariencia y foto.
+- La app estrena icono con el logo de la universidad.
+- En los temas de cielo claro, la hora y la batería se ven oscuras para que se lean bien.
