@@ -1,5 +1,5 @@
-Llega el tema Alternativo.
+La sesión ya no se pierde al cerrar la app.
 
-- Alternativo: cromo sobre negro de noche y tinta sobre gris de día, con espinas en las tarjetas y títulos góticos. Está en Apariencia y foto.
-- La app estrena icono con el logo de la universidad.
-- En los temas de cielo claro, la hora y la batería se ven oscuras para que se lean bien.
+- Al volver a abrirla entras directo a tu inicio, sin escribir otra vez usuario y contraseña.
+- Si pasa mucho tiempo y el portal cierra la sesión, la app te pide entrar de nuevo.
+- Si es la primera vez que instalas esta versión, entra una vez para que quede guardada.
