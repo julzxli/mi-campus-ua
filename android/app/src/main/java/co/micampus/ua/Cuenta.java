@@ -19,7 +19,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * «Recordar mi cuenta»: solo si el estudiante lo marca. La contraseña se cifra con una llave que vive en el almacén seguro
+ * «Recordar mi cuenta»: viene activado y se apaga en Apariencia, que borra lo guardado. La contraseña se cifra con una llave que vive en el almacén seguro
  * de Android y no sale de él. Se guarda cuando el portal ya dejó entrar, nunca antes, y se entrega solo a la página de entrada del Campus.
  */
 final class Cuenta {

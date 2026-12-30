@@ -11,7 +11,7 @@ const NATIVO = `(()=>{const o=[];top.__m??=[];globalThis.UAXNativo={addEventList
 const texto = (f) => f.evaluate(`${S}.querySelector('.app').innerText`), clic = (f, t) => f.evaluate(`(()=>{const b=[...${S}.querySelectorAll('button')].filter(b=>[b.innerText.trim(),b.getAttribute('aria-label')].includes(${JSON.stringify(t)})).pop();b?.click();return !!b})()`);
 try {
   const p = await nav.newPage(); p.on('pageerror', (e) => ok('sin errores en la página', false, e.message));
-  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument('globalThis.__uaxPrueba=1;' + NATIVO + guion);
+  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument("globalThis.__uaxPrueba=1;for(const k of ['uax-pasa','uax-dia'])sessionStorage.setItem(k,1);" + /* sin ponerse al día: eso lo prueba aldia.mjs */ NATIVO + guion);
   const men = (k) => p.evaluate(`top.__m.filter(m=>'${k}' in m)`), foto = (n) => p.screenshot({ path: `${fotos}/${n}.png` }), marco = () => p.frames().find((x) => x.name() === 'c');
   await p.goto(B + 'academico.html'); await dormir(900); const f = p.mainFrame();
   await clic(f, 'Recordatorios'); await dormir(400); ok('sin horario, lo pide', /Abre tu horario una vez/.test(await texto(f)), await texto(f)); ok('avisa que están apagadas', /están apagadas/.test(await texto(f)));

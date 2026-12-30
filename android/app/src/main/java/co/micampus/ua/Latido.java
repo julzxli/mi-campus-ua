@@ -18,14 +18,13 @@ import android.webkit.WebSettings;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * El portal cierra las sesiones quietas a la media hora. Con la app cerrada, esto le pide una página pequeña cada 14 minutos
  * hasta 12 horas después del último uso. Lo lanza una alarma, que también suena con el celular en reposo; la tarea periódica
- * queda de respaldo por si el fabricante quita las alarmas. Cada aplicación del portal tiene su propia sesión y se avisa a todas.
+ * queda de respaldo por si el fabricante quita las alarmas.
  */
 public class Latido extends JobService {
     private static final int ID = 1, ESPERA = 8_000;
@@ -34,7 +33,7 @@ public class Latido extends JobService {
     /** La alarma. Android da menos de un minuto para responder; por eso las esperas son cortas. */
     public static class Pulso extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
-            Map<String, String> galletas = galletas(c);
+            String galletas = galletas(c);
             if (galletas == null) { parar(c); return; }
             alarma(c, true);
             String agente = WebSettings.getDefaultUserAgent(c);
@@ -64,7 +63,7 @@ public class Latido extends JobService {
     private volatile Thread hilo;
 
     @Override public boolean onStartJob(JobParameters p) {
-        Map<String, String> galletas = galletas(this);
+        String galletas = galletas(this);
         if (galletas == null) { parar(this); return false; }
         String agente = WebSettings.getDefaultUserAgent(this);
         hilo = new Thread(() -> {
@@ -77,37 +76,27 @@ public class Latido extends JobService {
 
     @Override public boolean onStopJob(JobParameters p) { Thread h = hilo; if (h != null) h.interrupt(); return false; }
 
-    /** Página que se pide en cada aplicación → su cookie. Null si no hay sesión que cuidar. */
-    private static Map<String, String> galletas(Context c) {
-        Sesion s = new Sesion(c);
-        if (!s.viva()) return null;
-        Map<String, String> r = new LinkedHashMap<>();
-        for (String carpeta : s.guardadas()) {
-            String g = CookieManager.getInstance().getCookie(Sesion.BASE + carpeta + "/");
-            if (g != null && g.contains("JSESSIONID=")) r.put(Sesion.BASE + carpeta + (carpeta.equals(Sesion.CAMPUS) ? "/miVortal/ventanas/hms_alert.jsp" : Sesion.TOQUE), g);
-        }
-        return r.keySet().stream().anyMatch((u) -> u.startsWith(Sesion.BASE + Sesion.CAMPUS + "/")) ? r : null;
+    /** La cookie del Campus, o null si no hay sesión que cuidar. */
+    private static String galletas(Context c) {
+        return new Sesion(c).viva() ? CookieManager.getInstance().getCookie(Sesion.BASE + Sesion.CAMPUS + "/") : null;
     }
 
-    /** Avisa a todas las aplicaciones. Devuelve false si el Campus ya cerró la sesión. */
-    private static boolean avisar(Context c, Map<String, String> galletas, String agente) {
+    /** Devuelve false si el Campus ya cerró la sesión. */
+    private static boolean avisar(Context c, String galletas, String agente) {
         SharedPreferences p = c.getSharedPreferences("app", MODE_PRIVATE);
         synchronized (Latido.class) { // la alarma y la tarea de respaldo pueden coincidir
             long pasado = System.currentTimeMillis() - p.getLong("latido", 0);
             if (pasado >= 0 && pasado < JUNTOS) return true;
             p.edit().putLong("latido", System.currentTimeMillis()).apply();
         }
-        boolean sigue = true;
-        for (Map.Entry<String, String> g : galletas.entrySet())
-            if (cerrada(g.getKey(), g.getValue(), agente) && g.getKey().startsWith(Sesion.BASE + Sesion.CAMPUS + "/")) sigue = false;
-        return sigue;
+        return !cerrada(galletas, agente);
     }
 
     /** El portal solo entrega otra cookie de sesión cuando ya no reconoce la que recibió. */
-    private static boolean cerrada(String url, String galletas, String agente) {
+    private static boolean cerrada(String galletas, String agente) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(url).openConnection();
+            c = (HttpURLConnection) new URL(Sesion.BASE + Sesion.CAMPUS + "/miVortal/ventanas/hms_alert.jsp").openConnection();
             c.setInstanceFollowRedirects(false); c.setConnectTimeout(ESPERA); c.setReadTimeout(ESPERA); c.setUseCaches(false);
             c.setRequestProperty("Cookie", galletas); c.setRequestProperty("User-Agent", agente);
             c.getResponseCode();

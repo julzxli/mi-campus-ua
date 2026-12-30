@@ -18,7 +18,7 @@ const txt = (f) => f.evaluate(`${S}?.querySelector(".app")?.innerText ?? ""`);
 const clic = (f, t) => f.evaluate(`(()=>{const b=[...${S}.querySelectorAll("button")].filter(b=>[b.innerText.trim(),b.getAttribute("aria-label")].includes(${JSON.stringify(t)})).pop(); if(!b) return false; b.click(); return true})()`);
 try {
   const x0 = app ? null : await nav.installExtension(ext), id = x0?.id ?? x0; await dormir(600);
-  const p = await nav.newPage(); if (app) await p.evaluateOnNewDocument((real ? '' : 'globalThis.__uaxPrueba=1;') + fs.readFileSync(path.join(aqui, '../android/app/src/main/assets/campus.js'), 'utf8')); p.on('console', (c) => /Mi Campus|error/i.test(c.text()) && console.log('  consola:', c.text().slice(0, 200))); p.on('pageerror', (e) => console.log('  error:', e.message));
+  const p = await nav.newPage(); if (app) await p.evaluateOnNewDocument((real ? '' : "globalThis.__uaxPrueba=1;for(const k of ['uax-pasa','uax-dia'])sessionStorage.setItem(k,1);") + fs.readFileSync(path.join(aqui, '../android/app/src/main/assets/campus.js'), 'utf8')); p.on('console', (c) => /Mi Campus|error/i.test(c.text()) && console.log('  consola:', c.text().slice(0, 200))); p.on('pageerror', (e) => console.log('  error:', e.message));
   const cel = () => p.setViewport({ width: 390, height: 844, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true });
   const foto = (n) => p.screenshot({ path: path.join(fotos, n + '.png') });
   if (real) {
