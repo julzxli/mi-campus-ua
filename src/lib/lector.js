@@ -317,7 +317,8 @@
     const texto = plano(leerTexto(cuerpo));
     // Al entrar, el portal avisa en otra ventana que cerró la sesión ANTERIOR. La nueva sigue bien.
     if (/sesi.n ha sido finalizad[oa] en otro equipo/.test(texto)) return { tipo: 'otroEquipo', cerrar: [...document.querySelectorAll(ACCION)].find((e) => visto(e) && !e.closest('uax-app') && /^cerrar/.test(plano(rotulo(e)))) };
-    if (/valida\.jsp$/.test(ruta) || /su sesion ha finalizado/.test(texto)) return { tipo: 'vencida' };
+    // sessionActiva.jsp habla de otra sesión en el mismo equipo, pero es lo que responde la página de carga cuando la sesión ya venció.
+    if (/(valida|sessionActiva)\.jsp$/.test(ruta) || /su sesion ha finalizado|sesion activa en este mismo equipo/.test(texto)) return { tipo: 'vencida' };
     const arbol = leerArbol(), menu = arbol ?? leerMenu(), omitir = new Set();
     const nombre = (leerTexto(cuerpo).replace(/[\n\t\u00a0]/g, ' ').match(/Bienvenido(?:\(a\))?\s*,?\s*([\p{L} .]{3,60}?)(?=,|\s{2}|_|$| Inicio| Últim)/u) || [])[1]?.replace(/ es$/, '') || '';
     if (menu) omitir.add(menu.caja);
