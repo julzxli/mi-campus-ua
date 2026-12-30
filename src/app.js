@@ -301,7 +301,7 @@
     fondo.actual = { k }; fondo.reloj = setTimeout(leido, 12e3); pide(i || padre);
     // El portal trae las opciones de «Calificaciones» después de tocarla. Si no llegan ni abre una página, se sigue con lo demás.
     if (padre) { let n = 0; const mira = setInterval(() => { const x = notasDe(), mio = fondo?.actual?.k === k; if (mio && !fondo.actual.m && !x && ++n < 12) return; clearInterval(mira); if (mio && !fondo.actual.m) { if (x) pide(x); else leido(); } }, 250); }
-    pintar();
+    pintarLuego();
   }
   function llegoMarco(m) { // un marco grande terminó de cargar; si es una página de paso, llegará otra
     if (!fondo?.actual || fondo.actual.leida || m.matches('#seccionArbol') || m.offsetWidth <= 250) return;
@@ -318,7 +318,7 @@
     if (m) { rotulos.set(m, texto); m.dataset.uaxTitulo = texto; copiarDe(m, texto); if (!programa) UAX.guardar({ programa: { t: '', de: [] } }); } // el portal no preguntó
     conocido = true;
     if (i) { dejado = null; ponerCarga(false); if (m && texto === i.texto) modelo = leerPagina(); else pedir(i); }
-    pintar(); setTimeout(leerSiguiente, 50);
+    if (i) pintar(); else pintarLuego(); setTimeout(leerSiguiente, 50);
   }
   const dato = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }; // promedio y deuda: solo mientras dura la sesión
   // ---------- Copia para ver sin conexión ----------
@@ -404,7 +404,8 @@
   // ---------- Recordatorios ----------
   let programa = null, avisos = UAX.AVISOS, horarioU = null, permiso = null;
   let borrador = UAX.nuevoAviso(), borrado = false;
-  const cargarAvisos = async () => { const x = await UAX.api.storage.local.get(['avisos', 'horarioU', 'programa', 'copias', 'bienvenida']); saludada = !!x.bienvenida; copias = x.copias ?? {}; programa = x.programa ?? null; avisos = { ...UAX.AVISOS, ...x.avisos }; horarioU = x.horarioU ?? null; };
+  const cargarAvisos = async () => { const x = await UAX.api.storage.local.get(['avisos', 'horarioU', 'programa', 'bienvenida', ...(principal ? ['copias'] : [])]); // la copia puede pesar mucho y solo la muestra la principal
+    saludada = !!x.bienvenida; copias = x.copias ?? {}; programa = x.programa ?? null; avisos = { ...UAX.AVISOS, ...x.avisos }; horarioU = x.horarioU ?? null; };
   const sincronizar = () => { if (UAX.enApp && principal) UAX.nativo({ recordatorios: UAX.listaAvisos(avisos, horarioU) }); };
   const abrirRecordatorios = () => { borrado = false; hoja = 'recordatorios'; UAX.nativo?.({ estadoAvisos: 1 }); pedirCuenta(); pintar(); };
   // Desde una página dentro de un marco se le pide a la pantalla principal.
@@ -598,8 +599,10 @@
 
   // ---------- Dibujo ----------
   let activo = true, claveVista = '', hojaAntes = null, temaAntes = '';
+  let relojPinta;
+  const pintarLuego = () => { clearTimeout(relojPinta); relojPinta = setTimeout(pintar, 90); }; // lo que se lee por detrás junta sus cambios en un dibujo
   function pintar() {
-    if (!activo) return;
+    clearTimeout(relojPinta); if (!activo) return;
     if (toca()) saludar();
     ponerBordes();
     if (!a.on) { raizHtml.dataset.uax = 'off'; soltarMarco(); if (modelo?.form?.slot) return location.reload(); delete host.dataset.hueco;
@@ -622,7 +625,7 @@
     turno = UAX.esNoche(a); const ropa = a.tema + turno; if (temaAntes && temaAntes !== ropa) app.classList.add('cambia');
     if (mapa && (ropa !== temaAntes || ancha !== mapa.el.classList.contains('ancha'))) mapa.vestir(a, ancha);
     claveVista = clave; hojaAntes = abierta; temaAntes = ropa;
-    lienzo.replaceChildren(app);
+    lienzo.append(app); UAX.heredarEscena(app); while (lienzo.firstChild !== app) lienzo.firstChild.remove();
     if (vieja) { vieja.classList.add('sale'); vieja.inert = true; app.append(vieja); setTimeout(() => vieja.remove(), 250); }
     const pil = app.querySelector('.nav [aria-current]'); // la marca de la barra viaja hasta la pestaña nueva
     if (pil && pilAntes != null && !calma.matches) { const x = pilAntes - pil.getBoundingClientRect().left; if (x) { pil.querySelector('.pil').animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: 320, easing: CURVA }); pil.querySelector('.ico').animate([{ transform: 'scale(.8)' }, { transform: 'none' }], { duration: 320, easing: CURVA }); } }

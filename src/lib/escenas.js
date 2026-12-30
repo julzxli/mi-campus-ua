@@ -94,13 +94,41 @@
   UAX.miniatura = (a, cl = 'mini') => dibujar(a, 'quieta ' + cl);
   UAX.orilla = (a) => de(`<svg class="orilla" viewBox="0 0 390 34" preserveAspectRatio="none" aria-hidden="true"><path d="${ORILLA[tema(a.tema)]}"/></svg>`);
   UAX.marca = (a) => de(`<svg class="em" viewBox="0 0 30 30" aria-hidden="true">${MARCA[tema(a.tema)]}</svg>`);
+  // Una animación sin fin obliga al celular a componer la pantalla sin parar. El paisaje se mueve al llegar
+  // y al tocarlo; después cada pieza termina su vuelta y descansa.
+  const ACTIVA = 12e3;
+  let reloj = 0, quietas = [];
+  const descansar = () => {
+    if (!viva?.isConnected || !viva.getAnimations) return;
+    for (const x of viva.getAnimations({ subtree: true })) {
+      const t = x.effect.getComputedTiming(); if (t.iterations !== Infinity) continue;
+      let n = (t.currentIteration ?? 0) + 1; if (t.direction.startsWith('alternate') && n % 2) n++; // acaba donde empezó
+      if (n * t.duration - (x.currentTime - t.delay) > 1e4) x.pause(); else x.effect.updateTiming({ iterations: n });
+      quietas.push(x);
+    }
+  };
+  const mover = () => {
+    clearTimeout(reloj); reloj = setTimeout(descansar, ACTIVA);
+    for (const x of quietas.splice(0)) {
+      if (x.playState === 'idle' || !x.effect.target?.isConnected) continue; // el toque ya le puso otra
+      const fin = x.playState === 'finished'; x.effect.updateTiming({ iterations: Infinity }); if (fin) x.currentTime = 0; x.play();
+    }
+  };
+  // Al redibujar, la escena que ya está en pantalla pasa a la app nueva en vez de crearse y animarse otra vez.
+  const ropa = (a) => tema(a.tema) + UAX.esNoche(a);
+  UAX.heredarEscena = (app) => {
+    const hueco = app.querySelector('.escena[data-hueco]'); if (!hueco) return;
+    if (hueco.parentNode.moveBefore) hueco.parentNode.moveBefore(viva, hueco); else { quietas = []; hueco.before(viva); mover(); }
+    hueco.remove();
+  };
   // Encabezado: caja con la escena y el contenido encima.
   UAX.escena = (a, caja) => {
-    const s = dibujar(a, 'escena');
-    caja.prepend(s); caja.classList.add('con-escena'); viva = s;
+    caja.classList.add('con-escena');
+    if (viva?.isConnected && viva.dataset.ropa === ropa(a)) caja.prepend(de('<div class="escena" data-hueco></div>'));
+    else { viva = dibujar(a, 'escena'); viva.dataset.ropa = ropa(a); caja.prepend(viva); quietas = []; mover(); }
     caja.addEventListener('click', (e) => {
       if (e.target.closest('button,a,input') || calma.matches) return;
-      s.classList.remove('toca'); void s.offsetWidth; s.classList.add('toca');
+      const s = viva; s.classList.remove('toca'); void s.offsetWidth; s.classList.add('toca'); mover();
       const r = caja.getBoundingClientRect();
       for (let i = 0; i < 8; i++) {
         const c = svg('-10 -10 20 20', CHISPA[tema(a.tema)][i % 3]), g = (i / 8) * 6.28 + Math.random() * .5, d = 46 + Math.random() * 54, k = .7 + Math.random() * .7;
@@ -110,15 +138,14 @@
     });
     return caja;
   };
-  // Profundidad: las capas siguen al mouse o a la inclinación del celular.
-  let ux = 0, uy = 0, ult = 0;
-  const mover = (x, y) => { // pocas órdenes y con transición: la GPU hace el resto
-    const t = performance.now();
-    if (!viva?.isConnected || calma.matches || t - ult < 120 || Math.abs(x - ux) + Math.abs(y - uy) < .06) return;
-    ult = t; ux = x; uy = y;
-    viva.querySelectorAll('[data-capa]').forEach((c) => { const n = +c.dataset.capa; c.style.transform = `translate(${(x * n).toFixed(1)}px,${(y * n * .4).toFixed(1)}px)`; });
-  };
-  const tope = (v) => Math.max(-1, Math.min(1, v));
-  if (matchMedia('(hover:hover) and (pointer:fine)').matches) addEventListener('pointermove', (e) => mover(tope(1 - 2 * e.clientX / innerWidth), tope(1 - 2 * e.clientY / innerHeight)), { passive: true });
-  else { let b0 = null; addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; b0 ??= e.beta; b0 += (e.beta - b0) * .02; mover(tope(e.gamma / 28), tope((e.beta - b0) / 28)); }); }
+  // En la extensión, las capas siguen al mouse.
+  if (!UAX.enApp && matchMedia('(hover:hover) and (pointer:fine)').matches) {
+    const tope = (v) => Math.max(-1, Math.min(1, v)); let ux = 0, uy = 0, ult = 0;
+    addEventListener('pointermove', (e) => { // pocas órdenes y con transición: la GPU hace el resto
+      const t = performance.now(), x = tope(1 - 2 * e.clientX / innerWidth), y = tope(1 - 2 * e.clientY / innerHeight);
+      if (!viva?.isConnected || calma.matches || t - ult < 120 || Math.abs(x - ux) + Math.abs(y - uy) < .06) return;
+      ult = t; ux = x; uy = y;
+      viva.querySelectorAll('[data-capa]').forEach((c) => { const n = +c.dataset.capa; c.style.transform = `translate(${(x * n).toFixed(1)}px,${(y * n * .4).toFixed(1)}px)`; });
+    }, { passive: true });
+  }
 })();
