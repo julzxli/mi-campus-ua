@@ -41,7 +41,7 @@ final class Ubicacion implements LocationListener, SensorEventListener {
     }
 
     private boolean tiene(String permiso) { return app.checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED; }
-    private boolean permitida() { return tiene(PERMISOS[0]) || tiene(PERMISOS[1]); }
+    boolean permitida() { return tiene(PERMISOS[0]) || tiene(PERMISOS[1]); }
 
     /** Devuelve true si antes hay que pedir el permiso. */
     boolean empezar(JavaScriptReplyProxy resp, boolean sinPreguntar) {

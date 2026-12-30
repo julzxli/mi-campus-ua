@@ -7,6 +7,7 @@ html[data-uax="on"] body * { visibility: hidden !important; }
 html[data-uax="on"] body > uax-app, html[data-uax="on"] body > uax-app * { visibility: visible !important; }
 uax-app { all: initial; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; display: block !important; }
 uax-app[data-hueco] { pointer-events: none; }
+html[data-uax="off"] body { margin-top: var(--uax-sa, 0px) !important; } /* las páginas sin interfaz tampoco quedan bajo la hora */
 html[data-uax="off"] uax-app { inset: auto 12px 12px auto !important; }
 html[data-uax="on"] body iframe[data-uax-marco] {
   visibility: visible !important; display: block !important; position: fixed !important; border: 0 !important;

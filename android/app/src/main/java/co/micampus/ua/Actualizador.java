@@ -1,13 +1,11 @@
 package co.micampus.ua;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
-import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -58,23 +56,12 @@ final class Actualizador {
 
     private static void ofrecer(Activity a, String v, String notas, String url, String huella) {
         if (a.isFinishing() || a.isDestroyed()) return;
-        new AlertDialog.Builder(a).setTitle("Hay una versión nueva: " + v)
-                .setMessage(notas.length() > 600 ? notas.substring(0, 600) + "…" : notas)
-                .setNegativeButton("Después", null)
-                .setPositiveButton("Actualizar", (d, w) -> {
-                    ProgressBar barra = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
-                    int m = Math.round(24 * a.getResources().getDisplayMetrics().density);
-                    barra.setPadding(m, m, m, m);
-                    barra.setIndeterminate(true);
-                    AlertDialog av = new AlertDialog.Builder(a).setTitle("Descargando la versión " + v).setView(barra).setCancelable(false).show();
-                    new Thread(() -> {
-                        instalar(a, url, huella, barra);
-                        a.runOnUiThread(() -> { if (!a.isDestroyed()) av.dismiss(); });
-                    }).start();
-                }).show();
+        HojaVersion[] h = new HojaVersion[1];
+        h[0] = new HojaVersion(a, v, notas.length() > 2000 ? notas.substring(0, 2000) + "…" : notas, () -> new Thread(() -> instalar(a, url, huella, h[0])).start());
+        h[0].mostrar();
     }
 
-    private static void instalar(Activity a, String url, String huella, ProgressBar barra) {
+    private static void instalar(Activity a, String url, String huella, HojaVersion hoja) {
         File f = new File(a.getCacheDir(), "nueva.apk");
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
@@ -82,11 +69,11 @@ final class Actualizador {
             int total = c.getContentLength();
             try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f)) {
                 byte[] t = new byte[32768];
-                int van = 0;
+                int van = 0, antes = -1;
                 for (int n; (n = in.read(t)) > 0; ) {
                     out.write(t, 0, n); md.update(t, 0, n); van += n;
                     int por = total > 0 ? (int) (van * 100L / total) : -1;
-                    if (por >= 0) barra.post(() -> { barra.setIndeterminate(false); barra.setProgress(por, true); });
+                    if (por > antes) hoja.va(antes = por);
                 }
             }
             StringBuilder s = new StringBuilder();
@@ -101,9 +88,10 @@ final class Actualizador {
                 int fl = PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                 ses.commit(PendingIntent.getBroadcast(a, id, new Intent(a, Resultado.class), fl).getIntentSender());
             }
+            hoja.listo();
         } catch (Exception e) {
             android.util.Log.w("MiCampus", "actualizar", e);
-            decir(a, "No se pudo actualizar. Inténtalo más tarde.");
+            hoja.fallo();
         } finally { f.delete(); }
     }
 
