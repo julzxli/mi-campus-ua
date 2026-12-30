@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
     private FrameLayout raiz;
     private SharedPreferences ajustes;
     private Sesion sesion;
+    private Cuenta cuenta;
     private ValueCallback<Uri[]> esperaArchivo;
     private String interfaz;
     private float letra = 1;
@@ -68,6 +69,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         ajustes = getSharedPreferences("app", MODE_PRIVATE);
         sesion = new Sesion(this);
+        cuenta = new Cuenta(this);
         ubicacion = new Ubicacion(this);
         raiz = new FrameLayout(this);
         raiz.setBackgroundColor(Carga.AZUL);
@@ -176,7 +178,7 @@ public class MainActivity extends Activity {
                         });
                         return;
                     }
-                    if (o.has("sesion")) { sesion.anotar(o.getString("sesion"), o.optBoolean("marco")); return; }
+                    if (o.has("sesion")) { if (!o.getString("sesion").isEmpty()) cuenta.entro(); sesion.anotar(o.getString("sesion"), o.optBoolean("marco")); return; }
                     if (o.has("dibujada")) { mostrar(v); return; }
                     if (o.has("mensaje")) { Toast.makeText(this, o.getString("mensaje"), Toast.LENGTH_SHORT).show(); return; }
                     if (o.has("copiar")) {
@@ -227,8 +229,27 @@ public class MainActivity extends Activity {
             if (o.getInt("ubicar") == 0) ubicacion.parar();
             else if (ubicacion.empezar(resp, o.has("sinPreguntar"))) requestPermissions(Ubicacion.PERMISOS, UBICACION);
         } else if (o.has("ajustesUbicacion")) Ubicacion.ajustes(this, o.getString("ajustesUbicacion"));
+        else if (o.has("cuenta")) atenderCuenta(o, resp);
+        else if (o.has("segundoPlano")) segundoPlano();
         else return false;
         return true;
+    }
+
+    private void atenderCuenta(JSONObject o, androidx.webkit.JavaScriptReplyProxy resp) throws org.json.JSONException {
+        switch (o.getString("cuenta")) {
+            case "escrita": cuenta.escrita(o.getString("usuario"), o.optString("clave")); return;
+            case "parar": cuenta.parar(); return;
+            case "usar": resp.postMessage(new JSONObject().put("entrar", java.util.Objects.requireNonNullElse(cuenta.entregar(), JSONObject.NULL)).toString()); return;
+            case "olvidar": cuenta.olvidar();
+        }
+        resp.postMessage(new JSONObject().put("cuenta", cuenta.estado().put("libre", getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))).toString());
+    }
+
+    /** Pide que el ahorro de batería no frene los avisos que mantienen viva la sesión. */
+    @android.annotation.SuppressLint("BatteryLife")
+    private void segundoPlano() {
+        try { startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
+        catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
     }
 
     private void decirAvisos(androidx.webkit.JavaScriptReplyProxy resp) { resp.postMessage("{\"avisos\":" + Recordatorios.permitidas(this) + "}"); }

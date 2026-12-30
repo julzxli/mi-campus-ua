@@ -20,7 +20,9 @@
   // Cada marco anota que hubo un toque; la página de arriba (también el frameset de Academusoft) avisa al portal.
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { try { localStorage.setItem('uax-uso', Date.now()); } catch { /* sin espacio */ } }, true);
   if (esTope && !/(login|logueo)\.jsp$/.test(location.pathname)) {
-    const inicio = Date.now(), avisar = () => { if (a.viva && Date.now() - Math.max(inicio, +localStorage.getItem('uax-uso') || 0) < 3 * 3600e3) fetch('/uniatlantico/hermesoft/vortal/miVortal/ventanas/hms_alert.jsp', { credentials: 'same-origin', cache: 'no-store' }).catch(() => {}); };
+    // Cada aplicación del portal tiene su sesión aparte. En las que no son el Campus basta pedir cualquier .jsp de su carpeta, aunque no exista.
+    const carpeta = location.pathname.match(/^\/uniatlantico\/[\w-]+\/[\w-]+(?=\/)/)?.[0], tocar = ['/uniatlantico/hermesoft/vortal/miVortal/ventanas/hms_alert.jsp', ...(carpeta && !/\/hermesoft\/vortal$/.test(carpeta) ? [carpeta + '/activa.jsp'] : [])];
+    const inicio = Date.now(), avisar = () => { if (a.viva && Date.now() - Math.max(inicio, +localStorage.getItem('uax-uso') || 0) < 3 * 3600e3) tocar.forEach((u) => fetch(u, { credentials: 'same-origin', cache: 'no-store' }).catch(() => {})); };
     setInterval(avisar, 4 * 60e3);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) avisar(); }); // al volver a la app
   }
@@ -259,7 +261,7 @@
   };
   const seguirNotas = () => { if (!quiereNotas) return; const n = notasDe(); if (n) abrir(n); };
   const nombre = () => a.apodo || (modelo.nombre || sessionStorage.getItem(recuerdo) || '').toLowerCase().split(' ').slice(0, 1).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join('');
-  const abrirHoja = (n) => () => { hoja = n; pintar(); };
+  const abrirHoja = (n) => () => { hoja = n; if (n === 'ajustes') pedirCuenta(); pintar(); };
   const foto = () => UAX.avatar({ ...a, nombre: nombre() }, '', { type: 'button', 'aria-label': 'Apariencia y foto', onclick: abrirHoja('ajustes') });
   const dicho = (t, sub) => h('div', { class: 'dice' }, h('h1', { class: t.length > 32 ? 'largo' : '' }, t), sub && h('p', {}, sub));
   const fechaHoy = () => { const t = new Date().toLocaleDateString('es-CO', { weekday: 'long' }); return `${t[0].toUpperCase()}${t.slice(1)} ${new Date().getDate()}`; };
@@ -302,9 +304,29 @@
   });
   globalThis.UAXNativo?.addEventListener?.('message', (e) => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
+    if ('entrar' in m) return ponerCuenta(m.entrar);
+    if ('cuenta' in m) { const igual = JSON.stringify(cuenta) === JSON.stringify(m.cuenta); cuenta = m.cuenta; return alSaberCuenta(igual); }
     if ('avisos' in m) permiso = m.avisos; else if ('guardado' in m) { excel = m.guardado ? 'listo' : 'error'; if (a.sonido) UAX.sonar(m.guardado ? 'si' : 'no'); } else return;
     if (modelo) pintar();
   });
+
+  // ---------- Recordar mi cuenta ----------
+  // Android guarda la contraseña cifrada y decide cuándo toca entrar sola. Aquí solo se llena la entrada del portal.
+  let cuenta = null, guardarla = false, entrando = false;
+  const pedirCuenta = () => { if (UAX.enApp) UAX.nativo?.({ cuenta: 'estado' }); };
+  const usarCuenta = () => { entrando = true; pintar(); UAX.nativo({ cuenta: 'usar' }); setTimeout(() => { if (entrando) { entrando = false; pintar(); } }, 15e3); };
+  function ponerCuenta(c) {
+    const f = modelo?.form; if (!c || !f) { entrando = false; cuenta = { ...cuenta, usuario: '', auto: false }; if (modelo) pintar(); return; }
+    f.dataset.sola = 1; f.querySelector('[name=usuario]').value = c.usuario; f.querySelector('[type=password]').value = c.clave; f.querySelector('[type=submit]').click(); delete f.dataset.sola;
+  }
+  function alSaberCuenta(igual) {
+    if (!modelo) return;
+    if (modelo.tipo === 'login') { guardarla ||= !!cuenta.usuario; if (cuenta.auto && !modelo.error && !entrando) return usarCuenta(); }
+    // Una sola vez por minuto: si volver a entrar no sirvió, queda el botón.
+    else if (modelo.tipo === 'vencida' && cuenta.auto && Date.now() - (+sessionStorage.getItem('uax-paso') || 0) > 60000) { sessionStorage.setItem('uax-paso', Date.now()); return entrar(); }
+    if (!igual) pintar();
+  }
+  const cerrarSesion = () => { if (UAX.enApp) UAX.nativo({ cuenta: 'parar' }); pulsar(modelo.salir); };
 
   // ---------- Hoy ----------
   const dato = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }; // promedio y deuda: solo mientras dura la sesión
@@ -345,7 +367,7 @@
       gs[2][1].push(op('Mapa de la Sede Norte', 'edificio', abrirMapa, 'salon bloque ubicacion campus'), UAX.enApp && op('Recordatorios', 'campana', abrirRecordatorios), op('Apariencia', 'paleta', abrirHoja('ajustes'), 'tema color letra foto'));
       const nada = h('p', { class: 'nota-l', role: 'status', hidden: true }, 'No hay ninguna opción con ese nombre.');
       const cuerpo = h('div', { class: 'cuerpo todas' }, h('label', { class: 'busca' }, icono('buscar'), h('input', { type: 'search', value: buscado, placeholder: 'Buscar una opción', 'aria-label': 'Buscar una opción', enterKeyHint: 'search', oninput: (e) => { buscado = e.target.value; filtrar(); } })),
-        gs.filter((g) => g[1].length).map(([t, l]) => h('section', { class: 'sec' }, h('h2', {}, t), h('div', { class: 'carta ops' }, l))), nada, modelo.salir && h('button', { class: 'btn q x', type: 'button', onclick: () => pulsar(modelo.salir) }, icono('salir'), 'Cerrar sesión'));
+        gs.filter((g) => g[1].length).map(([t, l]) => h('section', { class: 'sec' }, h('h2', {}, t), h('div', { class: 'carta ops' }, l))), nada, modelo.salir && h('button', { class: 'btn q x', type: 'button', onclick: cerrarSesion }, icono('salir'), 'Cerrar sesión'));
       const filtrar = () => { const q = plano(buscado); let hay = 0; for (const s of cuerpo.querySelectorAll('section')) { let n = 0; for (const o of s.querySelectorAll('.op')) { const si = o.dataset.t.includes(q); o.hidden = !si; n += si; } s.hidden = !n; hay += n; } nada.hidden = !!hay; };
       if (buscado) filtrar(); return cuerpo;
     };
@@ -355,7 +377,7 @@
     const cab = vista !== 'inicio' && cabecera(vista === 'todo' ? 'Todo' : esHor(actual) ? 'Tu semana' : deNotas(actual) ? 'Tus notas' : actual, vista === 'todo' || fijas ? null : () => { volver(); pintar(); });
     const medio = h('div', { class: 'fijo medio' }, vista === 'inicio' ? inicio() : vista === 'todo' ? todo() : h('div', { class: 'cuerpo' }, !vieja ? bloques(modelo.bloques) : !dejado.tarda ? esqueleto() : h('div', { class: 'carta sec' }, h('p', {}, 'La universidad está tardando en responder.'), h('button', { class: 'btn p', type: 'button', onclick: () => { const i = items().find((x) => x.texto === actual); if (i) { pedir(i); pintar(); } } }, 'Intentar otra vez'))));
     const partes = [h('div', { class: 'fijo arriba' + (cab ? '' : ' vacia') + (cargando ? ' carga' : '') }, cab, h('i', { class: 'avance' })), !conMarco && medio,
-      ancha ? h('div', { class: 'fijo lado' }, SITIOS.filter((x) => x[0] !== 'Todo' || vista === 'todo').map(([t, i, f, si]) => fila(t, i, f, 'item sitio', { 'aria-current': si ? 'page' : null })), h('hr'), listaMenu(), h('hr'), fila('Mapa de la Sede Norte', 'edificio', abrirMapa), UAX.enApp && fila('Recordatorios', 'campana', abrirRecordatorios), fila('Apariencia', 'paleta', abrirHoja('ajustes')), modelo.salir && fila('Cerrar sesión', 'salir', () => pulsar(modelo.salir)))
+      ancha ? h('div', { class: 'fijo lado' }, SITIOS.filter((x) => x[0] !== 'Todo' || vista === 'todo').map(([t, i, f, si]) => fila(t, i, f, 'item sitio', { 'aria-current': si ? 'page' : null })), h('hr'), listaMenu(), h('hr'), fila('Mapa de la Sede Norte', 'edificio', abrirMapa), UAX.enApp && fila('Recordatorios', 'campana', abrirRecordatorios), fila('Apariencia', 'paleta', abrirHoja('ajustes')), modelo.salir && fila('Cerrar sesión', 'salir', cerrarSesion))
         : h('div', { class: 'fijo abajo' }, h('nav', { class: 'nav', 'aria-label': 'Principal' }, SITIOS.map(([t, i, f, si]) => h('button', { type: 'button', 'aria-current': si ? 'page' : null, onclick: f }, h('i', { class: 'pil' }), icono(i), h('span', {}, t)))))];
     return { hijos: partes, conMarco, medio, fija: true };
   }
@@ -366,11 +388,18 @@
       const u = f.querySelector('[name=usuario]'), c = f.querySelector('[type=password]');
       u.autocomplete = 'username'; u.autocapitalize = 'none'; u.setAttribute('autocorrect', 'off'); c.autocomplete = 'current-password'; u.placeholder = c.placeholder = '';
       const l = f.querySelectorAll('label.control-label'); if (l[0]) l[0].textContent = 'Usuario'; if (l[1]) l[1].textContent = 'Contraseña';
+      if (UAX.enApp) { // se entrega al enviar; Android la guarda solo si el portal deja entrar
+        f.addEventListener('submit', () => { if (!f.dataset.sola) UAX.nativo({ cuenta: 'escrita', usuario: u.value.trim(), clave: guardarla ? c.value : '' }); }, true);
+        if (modelo.error) UAX.nativo({ cuenta: 'parar' });
+      }
       host.append(f);
       document.head.append(h('style', {}, UAX.CSS_LOGIN));
     }
+    if (entrando) return { hijos: [h('div', { class: 'centro' }, ciel('Entrando', 'Con tu cuenta guardada', 'corto'), h('div', { class: 'carta caja' }, esqueleto()))] };
     return { hijos: [h('div', { class: 'centro' }, ciel('Mi Campus UA', 'Entra con tu usuario del Campus IT', 'corto'),
-      h('div', { class: 'carta caja' }, h('slot', { name: 'login' }), h('p', { class: 'nota-l' }, `Tu contraseña va directo a la universidad. ${UAX.enApp ? 'Esta app' : 'Esta extensión'} no la guarda y no es oficial.`)),
+      h('div', { class: 'carta caja' }, cuenta?.usuario && h('button', { class: 'btn p ancho', type: 'button', onclick: usarCuenta }, 'Entrar como ' + cuenta.usuario), h('slot', { name: 'login' }),
+        UAX.enApp && h('label', { class: 'sw' }, h('span', {}, 'Recordar mi cuenta'), h('small', {}, 'Tu contraseña queda cifrada en este celular y la app entra sola si la sesión vence.'), h('input', { type: 'checkbox', checked: guardarla, onchange: (e) => { guardarla = e.target.checked; } })),
+        h('p', { class: 'nota-l' }, UAX.enApp ? 'Tu contraseña va directo a la universidad. Esta app no es oficial.' : 'Tu contraseña va directo a la universidad. Esta extensión no la guarda y no es oficial.')),
       h('div', { class: 'aparte' }, h('button', { class: 'btn q', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia'), h('button', { class: 'btn q', type: 'button', onclick: abrirMapa }, icono('edificio'), 'Mapa de la Sede Norte')))] };
   }
   const ir = (u) => { const l = document.createElement('a'); l.href = u; l.target = '_top'; document.body.append(l); l.click(); };
@@ -393,7 +422,7 @@
     return { hijos: [saludo('Bienvenido a tu campus'), h('div', { class: 'cuerpo' }, h('section', { class: 'sec' }, h('h2', {}, 'Entrar a'), h('div', { class: 'puertas' }, modelo.apps.length ? modelo.apps.map((p) => h('button', { class: 'puerta', type: 'button', onclick: () => pulsar(p.el) }, icono(ico(p.texto)), h('span', {}, p.texto), flecha()))
         : h('button', { class: 'puerta', type: 'button', onclick: () => ir('/uniatlantico/academusoft/academicoEstudiante/inicioSeguro.jsp') }, icono('libro'), h('span', {}, 'Académico Estudiante'), flecha()))),
       modelo.acciones?.length > 0 && h('section', { class: 'sec' }, h('h2', {}, 'Tu cuenta'), h('div', { class: 'lista' }, modelo.acciones.map((x) => h('button', { class: 'ren', type: 'button', onclick: () => pulsar(x.el) }, icono({ a: 'alerta', c: 'editar', p: 'menu' }[plano(x.texto)[0]]), h('span', {}, x.texto), flecha())))),
-      h('div', { class: 'ps' }, h('button', { class: 'btn', type: 'button', onclick: abrirMapa }, icono('edificio'), 'Mapa de la Sede Norte'), UAX.enApp && h('button', { class: 'btn', type: 'button', onclick: abrirRecordatorios }, icono('campana'), 'Recordatorios'), h('button', { class: 'btn', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia'), modelo.salir && h('button', { class: 'btn x', type: 'button', onclick: () => pulsar(modelo.salir) }, 'Cerrar sesión')))] };
+      h('div', { class: 'ps' }, h('button', { class: 'btn', type: 'button', onclick: abrirMapa }, icono('edificio'), 'Mapa de la Sede Norte'), UAX.enApp && h('button', { class: 'btn', type: 'button', onclick: abrirRecordatorios }, icono('campana'), 'Recordatorios'), h('button', { class: 'btn', type: 'button', onclick: abrirHoja('ajustes') }, icono('paleta'), 'Cambiar apariencia'), modelo.salir && h('button', { class: 'btn x', type: 'button', onclick: cerrarSesion }, 'Cerrar sesión')))] };
   }
   function pPagina() { return { hijos: [principal && cabecera(modelo.titulo || 'Mi Campus UA'), h('div', { class: 'cuerpo' }, bloques(modelo.bloques))] }; }
 
@@ -411,7 +440,7 @@
   }
   function verHoja() {
     const marco = (t, ...c) => h('div', { class: 'velo', onclick: (e) => { if (e.target === e.currentTarget && !modelo.aviso?.length) abrirHoja(null)(); } }, h('div', { class: 'hoja', role: 'dialog', 'aria-modal': 'true', 'aria-label': t }, h('header', { onpointerdown: arrastrar }, h('h2', {}, t), hoja && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Cerrar', onclick: abrirHoja(null) }, icono('quitar'))), ...c));
-    if (hoja === 'ajustes') return marco('Apariencia', UAX.ajustes(a, { alternar: () => UAX.guardar({ on: false }) }));
+    if (hoja === 'ajustes') return marco('Apariencia', UAX.ajustes(a, { alternar: () => UAX.guardar({ on: false }), cuenta, olvidar: () => { guardarla = false; UAX.nativo({ cuenta: 'olvidar' }); } }));
     if (hoja === 'recordatorios') return marco('Recordatorios', verRecordatorios());
     if (hoja === 'grupo' && modelo.menu) {
       const l = modelo.menu.items.filter((i) => i.grupo === abierto);
@@ -510,9 +539,9 @@
     firma = huella(modelo); if (modelo.nombre) sessionStorage.setItem(recuerdo, modelo.nombre);
     document.body.append(host); mirarMenu(); anotar(); sincronizar();
     if (principal) document.addEventListener('uax-recordatorios', abrirRecordatorios);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) return; alDia(); if (hoja === 'recordatorios') UAX.nativo?.({ estadoAvisos: 1 }); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) return; alDia(); if (hoja === 'recordatorios') UAX.nativo?.({ estadoAvisos: 1 }); if (hoja === 'ajustes') pedirCuenta(); });
     if (!vacia) pintar();
-    anotarSesion();
+    anotarSesion(); if (/^(login|vencida)$/.test(modelo.tipo)) pedirCuenta();
     new MutationObserver((ms) => { if (ms.some((m) => m.target !== host && !host.contains(m.target) && m.attributeName !== 'data-uax-marco' && !(m.target.hasAttribute?.('data-uax-marco')))) { clearTimeout(espera); espera = setTimeout(leerYpintar, 220); } })
       .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'disabled', 'value', 'src'] });
   } catch (e) { console.error('[Mi Campus UA]', e); raizHtml.dataset.uax = 'off'; host.remove(); return; }
