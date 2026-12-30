@@ -26,6 +26,8 @@ final class Sesion {
     static final String CAMPUS = "/uniatlantico/hermesoft/vortal", BASE = "https://" + MainActivity.HOST;
     /** El marco que el portal abre al entrar. */
     static final String MARCO = BASE + CAMPUS + "/iniciarSesion.jsp";
+    /** El que abre dentro de aquel después de comprobar la contraseña. */
+    private static final String DENTRO = BASE + CAMPUS + "/miVortal/inicioSeguro.jsp";
     private static final String RUTA = "/uniatlantico/[\\w./-]+(\\?[\\w=&.%+-]*)?";
 
     private final Context app;
@@ -47,19 +49,23 @@ final class Sesion {
 
     /** Dirección con la que se retoma la sesión. */
     String retomar() {
-        String inicio = ajustes.getString("inicio", "");
-        if (!ajustes.getBoolean("marco", true)) return BASE + inicio;
-        vuelta = inicio;
+        if (!ajustes.getBoolean("marco", true)) return BASE + ajustes.getString("inicio", "");
+        vuelta = MARCO;
         return MARCO;
     }
 
-    /** El mismo marco del portal, pero abierto en el inicio en vez del formulario de entrada. Solo sirve una vez. */
+    /**
+     * Los marcos en los que el portal deja al estudiante después de entrar, sin pasar por el formulario. Cada uno se entrega una vez.
+     * El portal devuelve a la web a quien pide index.jsp sin venir de su página de carga (miVortal_gen.jsp), así que se retoma
+     * por ahí: ella prepara la sesión y abre el inicio, o avisa que la sesión terminó.
+     */
     String marco(Uri u) {
-        String inicio = vuelta;
-        if (inicio == null || !(BASE + u.getPath()).equals(MARCO)) return null;
-        vuelta = null;
-        return "<html><head><title>Vortal Hermesoft 2.1</title><script>window.name='miVortal'</script></head><frameset rows=\"0,*\" framespacing=\"0\" frameborder=\"NO\" border=\"0\">"
-                + "<frame name=\"topFrame\" scrolling=\"NO\" noresize src=\"blank.htm\"><frame name=\"mainFrame\" id=\"mainFrame\" src=\"" + inicio.replace("&", "&amp;") + "\"></frameset></html>";
+        String pide = BASE + u.getPath();
+        if (!pide.equals(vuelta)) return null;
+        boolean fuera = pide.equals(MARCO);
+        vuelta = fuera ? DENTRO : null;
+        return "<html><head><title>Vortal Hermesoft 2.1</title>" + (fuera ? "<script>window.name='miVortal'</script>" : "") + "</head><frameset rows=\"0,*\" framespacing=\"0\" frameborder=\"NO\" border=\"0\">"
+                + "<frame name=\"topFrame\" scrolling=\"NO\" noresize src=\"blank.htm\"><frame name=\"mainFrame\" id=\"mainFrame\" src=\"" + (fuera ? "miVortal/inicioSeguro.jsp" : "miVortal_gen.jsp") + "\"></frameset></html>";
     }
 
     void visita(Uri u) {
@@ -100,7 +106,8 @@ final class Sesion {
                 StringBuilder b = new StringBuilder();
                 for (String parte : g.split(";")) {
                     String p = parte.trim();
-                    if (!p.toLowerCase(Locale.ROOT).matches("(expires|max-age)=.*")) b.append(b.length() > 0 ? "; " : "").append(p);
+                    // «domain» sin punto significa "solo este servidor"; al volver a ponerlo crearía otra cookie para los subdominios.
+                    if (!p.toLowerCase(Locale.ROOT).matches("(expires|max-age)=.*|domain=[^.].*")) b.append(b.length() > 0 ? "; " : "").append(p);
                 }
                 r.add(b.toString());
             }
