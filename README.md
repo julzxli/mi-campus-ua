@@ -22,14 +22,14 @@ Mi Campus UA abre ese mismo portal, lee lo que trae cada página y lo vuelve a d
 - **Todo** lo demás del portal, en tres grupos y con buscador.
 - **Recordatorios** de clases, parciales y entregas, con notificaciones de la propia app.
 - **Pagos** con el valor y el estado de cada liquidación.
-- **Ocho temas**, cada uno con su paisaje, sus formas y su versión de noche.
+- **Nueve temas**, cada uno con su paisaje, sus formas y su versión de noche.
 - **Ocho opciones de letra**, tres tamaños y foto de perfil.
 
 Todo lo que ajustas se guarda en tu dispositivo.
 
 <br clear="right">
 
-![Los ocho temas: UA, Rosa, Osito, Noche, Caribe, Lavanda, Tablero y Gatito](docs/temas.png)
+![Los nueve temas: UA, Rosa, Osito, Noche, Caribe, Lavanda, Tablero, Gatito y Emo](docs/temas.png)
 
 La misma tabla de notas en un celular, antes y después. A la derecha, los pagos. La primera imagen es la réplica del portal que usamos en las pruebas, y los datos de todas las capturas son inventados.
 
