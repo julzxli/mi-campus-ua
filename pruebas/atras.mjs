@@ -10,19 +10,20 @@ const S = "document.querySelector('uax-app').shadowRoot";
 try {
   const p = await nav.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument("globalThis.__uaxPrueba=1;for(const k of ['uax-pasa','uax-dia'])sessionStorage.setItem(k,1);" + guion);
   await p.goto(B + 'academico.html'); await dormir(900);
+  const carpeta = (t) => p.evaluate(`[...${S}.querySelectorAll('.carpeta')].find(b=>b.querySelector(':scope>b').innerText===${JSON.stringify(t)})?.click()`).then(() => dormir(400));
   const clic = (t) => p.evaluate(`(()=>{const b=[...${S}.querySelectorAll('button')].filter(b=>[b.innerText.trim(),b.getAttribute('aria-label')].includes(${JSON.stringify(t)})).pop();b?.click();return !!b})()`);
   // Título de arriba y qué página se ve en el marco ('' si no hay ninguna al frente).
   const ver = () => p.evaluate(`(()=>{const f=document.querySelector('[data-uax-marco]');return [${S}.querySelector('.cabe h1')?.innerText||'Hoy', f?f.contentDocument.location.pathname.split('/').pop():'']+''})()`);
   const atras = async () => { const r = await p.evaluate('window.uaxAtras()'); await dormir(700); return r; };
-  await clic('Todo'); await dormir(300); await clic('Liquidación'); await dormir(700); await clic('Notas'); await dormir(1000);
+  await clic('Todo'); await dormir(300); await carpeta('Pagos y papeles'); await clic('Liquidación'); await dormir(700); await clic('Notas'); await dormir(1000);
   ok('llega a notas', (await ver()) === 'Tus notas,notas.html', await ver());
   await atras(); ok('atrás vuelve al apartado anterior', (await ver()) === 'Liquidación,liquidacion.html', await ver());
   await atras(); ok('luego al menú', (await ver()) === 'Todo,', await ver());
   await atras(); ok('luego al inicio', (await ver()) === 'Hoy,', await ver());
   ok('en el inicio no hay más atrás', !(await atras()));
   // Con el portal lento
-  await clic('Todo'); await dormir(300); await clic('Matrícula en Línea'); await dormir(700); await atras(); lenta = 1500;
-  await clic('Liquidación'); await dormir(500); ok('mientras carga no reaparece el apartado que dejaste', (await ver()) === 'Liquidación,' && await p.evaluate(`!!${S}.querySelector('.medio .esq')`), await ver());
+  await clic('Todo'); await dormir(300); await carpeta('Materias'); await clic('Matrícula en Línea'); await dormir(700); await atras(); lenta = 1500;
+  await carpeta('Pagos y papeles'); await clic('Liquidación'); await dormir(500); ok('mientras carga no reaparece el apartado que dejaste', (await ver()) === 'Liquidación,' && await p.evaluate(`!!${S}.querySelector('.medio .esq')`), await ver());
   await dormir(1600); ok('y entra la página pedida', (await ver()) === 'Liquidación,liquidacion.html', await ver());
   await clic('Semana'); await dormir(100); await clic('Notas'); await dormir(2300); ok('dos toques seguidos: queda el último', (await ver()) === 'Tus notas,notas.html', await ver());
   await clic('Hoy'); await dormir(300); ok('Hoy vacía el recorrido', !(await atras()));

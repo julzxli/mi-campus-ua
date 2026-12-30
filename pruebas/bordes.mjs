@@ -17,22 +17,24 @@ const revisar = (p, sa, sb, sl) => p.evaluate(`(()=>{const s=${S},m=[],W=innerWi
   return m})()`);
 const TEMAS = ['ua', 'rosa', 'osito', 'noche', 'caribe', 'lavanda', 'tablero', 'gatito', 'emo'];
 try {
-  for (const [w, h, sa, sd, sb, si] of [[390, 844, 40, 0, 24, 0], [360, 640, 24, 0, 48, 0], [844, 390, 24, 0, 24, 40], [1024, 768, 28, 0, 24, 0]]) {
-    const p = await nav.newPage(); p.on('pageerror', (e) => ok('sin errores', false, e.message)); await p.setViewport({ width: w, height: h, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  // Cada tamaño va en su propio contexto, todos a la vez; el de 390 reparte los temas en tres.
+  const CASOS = [[390, 844, 40, 0, 24, 0], [360, 640, 24, 0, 48, 0], [844, 390, 24, 0, 24, 40], [1024, 768, 28, 0, 24, 0]].flatMap((c) => c[0] === 390 ? [0, 3, 6].map((k) => [c, TEMAS.slice(k, k + 3)]) : [[c, ['ua', 'noche', 'emo']]]);
+  await Promise.all(CASOS.map(async ([[w, h, sa, sd, sb, si], temas]) => {
+    const p = await (await nav.createBrowserContext()).newPage(); p.on('pageerror', (e) => ok('sin errores', false, e.message)); await p.setViewport({ width: w, height: h, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await p.evaluateOnNewDocument(`globalThis.__uaxPrueba=1;for(const k of ['uax-pasa','uax-dia'])try{sessionStorage.setItem(k,1)}catch{};globalThis.UAXNativo={postMessage(){}};globalThis.__uaxBordes=[${[sa, sd, sb, si].map((x) => x / w)}];` + guion);
-    for (const tema of w === 390 ? TEMAS : ['ua', 'noche', 'emo']) {
+    for (const tema of temas) {
       const t = `${w}x${h} ${tema}`, foto = (n) => p.screenshot({ path: path.join(D, `${tema}-${w}-${n}.png`) });
       await p.goto(B + 'login.html'); await p.evaluate((x) => localStorage.setItem('mi-campus:tema', JSON.stringify(x)), tema); await p.reload(); await dormir(700);
       const ve = async (n) => { const m = await revisar(p, sa, sb, si); ok(t + ' ' + n, !m.length, m.slice(0, 4).join(' | ')); await foto(n); };
       await ve('entrada'); await p.goto(B + 'academico.html'); await dormir(800); await ve('hoy');
       await p.evaluate(`${S}.querySelector('.medio').scrollTop=220`); await dormir(100); await foto('hoy-bajado');
-      await clic(p, '/Notas/'); await dormir(500); await ve('notas'); await clic(p, '/^\\\\s*Todo/'); await dormir(500); await ve('todo');
+      await clic(p, '/Notas/'); await dormir(500); await ve('notas'); await clic(p, '/^Todo/'); await dormir(500); await ve('todo'); await clic(p, '/Ajustes de la app/'); await dormir(400); await ve('carpeta'); await clic(p, '/^Recordatorios/'); await dormir(300); await clic(p, '/Nuevo recordatorio/'); await dormir(450); await ve('aviso'); await p.evaluate('uaxAtras()'); await p.evaluate('uaxAtras()'); await dormir(300);
       await clic(p, '/Cambiar apariencia/'); await dormir(600); await ve('panel'); await p.evaluate('uaxAtras()'); await dormir(300);
       await clic(p, '/Sede Norte/'); await dormir(900); await ve('mapa');
     }
     // El teclado o un giro cambian los bordes sin recargar.
     await p.goto(B + 'academico.html'); await dormir(600); await p.evaluate('uaxBordes([0,0,0,0])'); await dormir(200);
     ok(`${w}x${h} los bordes cambian al vuelo`, await p.evaluate(`getComputedStyle(document.querySelector('uax-app')).getPropertyValue('--sa')`) === '0.00px'); await p.close();
-  }
+  }));
 } catch (e) { mal++; console.log('FALLO', e.stack); } finally { await nav.close(); srv.close(); }
 console.log(mal ? `${mal} con problemas` : 'TODO BIEN'); process.exit(mal ? 1 : 0);
