@@ -52,9 +52,9 @@
 .marriba .busca{color:var(--suave);border-color:transparent}.marriba .busca button{border:0;background:none;padding:0;width:44px;height:44px;margin-right:-12px;display:grid;place-items:center}
 .mres{display:grid;grid-auto-rows:max-content;max-height:min(46vh,340px);overflow:auto;color:var(--texto)}.mres small{display:block;color:var(--suave);font-weight:400;font-size:.88em}.mres:empty{display:none}
 .mabajo{position:absolute;left:0;right:0;bottom:0;padding:0 calc(var(--sd) + 14px) max(12px,calc(var(--sb) + 6px)) calc(var(--si) + 14px);display:grid;gap:8px;grid-template-columns:minmax(0,1fr);pointer-events:none;max-width:560px;margin:0 auto}.mabajo>.carta{pointer-events:auto;box-shadow:0 4px 16px rgba(10,14,25,.18);padding:14px 16px;display:grid;gap:8px}.mabajo .carta b{font-size:1.08em;line-height:1.3;display:block}.mabajo .carta p{text-wrap:pretty;color:var(--suave);font-size:.92em}.mabajo .linea{display:flex;gap:12px;align-items:flex-start}.mabajo .linea>div{flex:1;min-width:0;overflow-wrap:anywhere}.mabajo .linea .redondo{background:var(--tinte);color:var(--marca);margin:-6px -6px -6px 0}.mabajo .carta.nueva{animation:sube .28s var(--sale)}
-.mbot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:end}.mbot small{flex:0 1 auto;min-width:0;max-width:12em;overflow-wrap:anywhere;font-size:.7em;line-height:1.25;color:var(--texto);background:color-mix(in srgb,var(--fondo) 78%,transparent);padding:2px 6px;border-radius:6px;margin-right:auto}.mbot button{flex:none;white-space:nowrap;pointer-events:auto;min-width:max(50px,2.8em);height:max(50px,2.8em);border-radius:99px;border:1px solid var(--linea);background:var(--carta);color:var(--marca);display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;font-weight:700;box-shadow:0 3px 12px rgba(10,14,25,.2);transition:transform .16s var(--sale),background-color .18s,color .18s}.mbot button:active{transform:scale(.95)}.mbot button[aria-pressed=true]{background:var(--marca);color:var(--sobre)}.mbot .norte{padding:0}.mbot .busco .ico{animation:late 1s ease infinite alternate}
+.mbot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:end}.mbot small{flex:0 1 auto;min-width:0;max-width:12em;overflow-wrap:anywhere;font-size:.7em;line-height:1.25;color:var(--texto);background:color-mix(in srgb,var(--fondo) 78%,transparent);padding:2px 6px;border-radius:6px;margin-right:auto}.mbot button{flex:none;white-space:nowrap;pointer-events:auto;min-width:max(44px,2.6em);height:max(44px,2.6em);border-radius:99px;border:1px solid var(--linea);background:var(--carta);color:var(--marca);display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;font-weight:700;box-shadow:0 3px 12px rgba(10,14,25,.2);transition:transform .16s var(--sale),background-color .18s,color .18s}.mbot button:active{transform:scale(.95)}.mbot button[aria-pressed=true]{background:var(--marca);color:var(--sobre)}.mbot .norte{padding:0}.mbot .busco .ico{animation:late 1s ease infinite alternate}
 .ancha.mapa .marriba{right:auto;width:380px;border-radius:0 0 var(--radio) 0}.ancha.mapa .mabajo{left:auto;margin:0;width:400px}
-@media (max-height:480px){.marriba p{display:none}.marriba{grid-template-columns:auto 1fr;align-items:center}.mres{grid-column:1/-1}}
+@media (max-height:480px){.marriba p{display:none}.marriba{grid-template-columns:auto minmax(0,1fr);align-items:center}.mres{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){.mapa,.mabajo .carta.nueva{animation:aparece .2s ease}.yo i::after{animation:none;opacity:.35;transform:scale(1.5)}.mbot .busco .ico{animation:none}}`;
 
   const VS = 'attribute vec3 p;attribute vec4 c;attribute float k;uniform mat4 m;uniform vec4 e;uniform float crece;varying vec4 vc;varying float vk;varying float vz;void main(){vec3 q=vec3(p.xy*e.z+e.xy,p.z*crece);vc=c;vk=k;vz=p.z;gl_Position=m*vec4(q,1.);}';
@@ -68,8 +68,8 @@
     const caja = h('input', { type: 'search', placeholder: 'Bloque o salón, como 517H', 'aria-label': 'Buscar un bloque o salón de la Sede Norte', enterKeyHint: 'search', autocomplete: 'off' }), res = h('div', { class: 'mres lista' });
     const limpiar = h('button', { type: 'button', 'aria-label': 'Borrar búsqueda', hidden: true, onclick: () => { caja.value = ''; buscar(); caja.focus(); } }, icono('quitar'));
     const arriba = h('div', { class: 'marriba' }, h('div', { class: 't' }, h('button', { class: 'redondo', type: 'button', 'aria-label': 'Volver', onclick: () => cerrar() }, icono('atras')), h('div', {}, h('h1', {}, 'Sede Norte'), h('p', {}, 'Mapa de la Universidad del Atlántico'))), h('label', { class: 'busca' }, icono('buscar'), caja, limpiar), res);
-    const aguja = icono('norte'), bNorte = h('button', { type: 'button', class: 'norte', 'aria-label': 'Poner el norte arriba', onclick: () => volar({ giro: 0 }) }, aguja), bYo = UAX.enApp && h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => ubicar() }, icono('punto'), 'Mi ubicación');
-    const bSal = UAX.Salones && h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => verSalones(!modo) }, icono('edificio'), 'Salones libres');
+    const aguja = icono('norte'), bNorte = h('button', { type: 'button', class: 'norte', 'aria-label': 'Poner el norte arriba', onclick: () => volar({ giro: 0 }) }, aguja), bYo = UAX.enApp && h('button', { type: 'button', 'aria-label': 'Mi ubicación', 'aria-pressed': 'false', onclick: () => ubicar() }, icono('punto'), UAX.Salones ? '' : 'Mi ubicación');
+    const bSal = UAX.Salones && h('button', { type: 'button', 'aria-label': 'Salones libres', 'aria-pressed': 'false', onclick: () => verSalones(!modo) }, icono('edificio'), 'Salones');
     const ficha = h('div', { class: 'carta', role: 'status' }), abajo = h('div', { class: 'mabajo' }, h('div', { class: 'mbot' }, h('small', {}, '© colaboradores de OpenStreetMap'), bNorte, bYo, bSal), ficha);
     const yo = h('div', { class: 'yo', hidden: true }, h('u', { hidden: true }), h('i')), el = h('div', { class: 'mapa' + (ancha ? ' ancha' : ''), role: 'dialog', tabIndex: -1, 'aria-modal': 'true', 'aria-label': 'Mapa de la Sede Norte' }, lienzo, rotulos, yo, arriba, abajo);
     const marcas = lugares.filter((l) => l.n).map((l) => { const r = h('span', { class: 'rt' + (l.letra ? ' l' : '') }, l.corto); rotulos.append(r); return { l, r }; });
@@ -164,7 +164,7 @@
 
     // ---------- Elegir y buscar ----------
     const elegir = (l, s = null, ir = true) => {
-      elegido = l; salon = s; cual = null; brillo = 0; if (l && ir) { siguiendo = false; volar({ x: l.c[0], y: l.c[1], d: min(cam.d, 330) }); } fichar(true); pedir();
+      elegido = l; salon = s; cual = modo && s && sal.lista?.salones.has(s.salon) ? s.salon : null; piso = cual?.[0]; abre = ''; brillo = 0; if (l && ir) { siguiendo = false; volar({ x: l.c[0], y: l.c[1], d: min(cam.d, 330) }); } fichar(true); pedir();
     };
     const buscar = () => {
       const t = caja.value, l = UAX.buscarLugar(t); limpiar.hidden = !t; const s = !l.length && UAX.leerSalon(t);
@@ -192,7 +192,7 @@
 
     // ---------- Salones libres (solo en los APK de prueba) ----------
     const S = UAX.Salones, DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-    let modo = false, fijo = null, cual = null, verFicha = '';
+    let modo = false, fijo = null, cual = null, piso, abre = '', verFicha = '';
     const sal = S?.crear(() => { if (vivo && modo) { contarBloques(); fichar(true); } });
     const cuando = () => fijo ?? S.ahora();
     const contarBloques = () => {
@@ -202,7 +202,7 @@
       } medidas = false; pedir();
     };
     function verSalones(si) {
-      modo = si; cual = null; verFicha = fichaAntes = ''; bSal.setAttribute('aria-pressed', String(si)); if (si) { siguiendo = false; sal.sincronizar(); }
+      modo = si; cual = null; piso = undefined; abre = ''; verFicha = fichaAntes = ''; bSal.setAttribute('aria-pressed', String(si)); if (si) { siguiendo = false; sal.sincronizar(); }
       elegido = null; brillo = 0; ficha.classList.toggle('salones', si); contarBloques(); fichar(true); meta = desvio(); volar(cabe());
     }
     const detalle = (s) => textoSalon(s).replace('..', '.');
@@ -212,28 +212,37 @@
     };
     const FASES = { leyendo: 'Leyendo el horario inventado', enviando: 'Enviando el horario inventado', bajando: 'Bajando la lista de salones' };
     function fichaSalones(nueva) {
-      const boton = (t, f, cl = '') => h('button', { class: 'btn ' + cl, type: 'button', disabled: !!sal.fase, onclick: f }, t), titulo = (t, sub, x) => h('div', { class: 'linea' }, h('div', {}, h('b', {}, t), sub && h('p', {}, sub)), x && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Quitar selección', onclick: () => elegir(null) }, icono('quitar')));
-      let hijos; const c = cuando(), l = sal.lista, clave = [sal.acepto, !!l, sal.fase, sal.error, sal.cuando, elegido?.nombre, cual, c.dia, c.min, !!fijo].join('|'); if (clave === verFicha) return; verFicha = clave;
+      const boton = (t, f, cl = '') => h('button', { class: 'btn ' + cl, type: 'button', disabled: !!sal.fase, onclick: f }, t), titulo = (t, sub, ...mas) => h('div', { class: 'linea' }, h('div', {}, h('b', {}, t), sub && h('p', {}, sub)), ...mas), cerrar1 = () => h('button', { class: 'redondo', type: 'button', 'aria-label': 'Quitar selección', onclick: () => elegir(null) }, icono('quitar'));
+      let hijos; const c = cuando(), l = sal.lista, clave = [sal.acepto, !!l, sal.fase, sal.error, sal.cuando, elegido?.nombre, cual, piso, abre, c.dia, c.min, !!fijo].join('|'); if (clave === verFicha) return;
       if (!sal.acepto) hijos = [titulo('Para ver los salones, compartes horarios', 'Esta es una prueba: tu app envía un horario inventado. No envía tu nombre, tus notas ni tu horario real.'), h('div', { class: 'sbot' }, boton('Compartir y ver', () => sal.aceptar(), 'p'), boton('Ahora no', () => verSalones(false)))];
       else if (!l) hijos = [titulo(sal.fase ? FASES[sal.fase] : 'Todavía no hay lista de salones', sal.fase ? 'Tarda unos segundos.' : sal.error), !sal.fase && h('div', { class: 'sbot' }, boton('Reintentar', () => sal.sincronizar(true), 'p'))];
       else {
-        const letra = elegido?.letra, n = S.contar(l, c, sal.vieja, letra), hay = n.libre + n.nose + n.ocupado, plural = (k, a, b) => `${k} ${k === 1 ? a : b}`;
-        const poner = (x) => { fijo = x; contarBloques(); fichar(); }, elige = (et, ops, v, f) => { const s = h('select', { class: 'ent', 'aria-label': et, onchange: (e) => f(+e.target.value) }, ops.map(([k, t]) => h('option', { value: k }, t))); s.value = v; return s; };
-        const horas = Array.from({ length: 30 }, (_, i) => 390 + i * 30), cerca = horas.reduce((a1, b) => (b <= c.min ? b : a1), 390);
-        const reloj = h('div', { class: 'scuando' }, h('button', { class: 'btn', type: 'button', 'aria-pressed': String(!fijo), onclick: () => poner(null) }, 'Ahora'), elige('Día', DIAS.map((t, i) => [i + 1, t]), c.dia, (dia) => poner({ dia, min: cerca })), elige('Hora', horas.map((m) => [m, UAX.hora(m)]), cerca, (min1) => poner({ dia: c.dia, min: min1 })));
-        const ley = h('div', { class: 'sley' }, [['libre', 'Libre', '✓'], ['nose', 'No se sabe', '?'], ['ocupado', 'Ocupado', '']].map(([k, t, m]) => h('span', {}, h('i', { class: 'sal ' + k, 'aria-hidden': 'true' }, m), t)));
-        const cab = elegido && !letra ? titulo(elegido.nombre, 'No tiene salones en la lista.', true) : letra ? titulo(elegido.nombre, hay ? `${plural(n.libre, 'libre', 'libres')}, ${n.nose} sin datos y ${plural(n.ocupado, 'ocupado', 'ocupados')}.` : 'Todavía no hay salones de este bloque en la lista.', true)
-          : titulo(S.abierto(c) ? `${plural(n.libre, 'salón libre', 'salones libres')}${fijo ? '' : ' ahora'}` : 'No hay clases a esta hora', S.abierto(c) ? 'El número dice cuántos hay en cada bloque. Toca uno para verlos.' : 'Elige otro día u otra hora para ver los salones.');
-        const filas = letra && hay ? S.pisos(l, letra).map(([p, ss]) => h('div', { class: 'spiso' }, h('span', {}, `Piso ${p}`), h('div', {}, ss.map((s) => { const e = S.estado(l, s, c, sal.vieja).que; return h('button', { type: 'button', class: 'sal ' + e, 'aria-pressed': String(cual === s), 'aria-label': `${s}, ${{ libre: 'libre', ocupado: 'ocupado', nose: 'no se sabe' }[e]}`, onclick: () => { cual = cual === s ? null : s; fichar(); } }, s.slice(0, 3), e === 'nose' && h('b', {}, '?')); })))) : [];
-        const u = sal.ultimo, prueba = !elegido && h('div', { class: 'spru' }, h('p', {}, sal.fase ? `${FASES[sal.fase]}…` : sal.error || (u ? `Datos inventados. Tu celular envió ${u.clases.length} clases${u.nuevas ? ` y con eso ${plural(u.nuevas, 'pasó', 'pasaron')} de «?» a ocupado` : '; ya estaban confirmadas'}.` : 'Datos inventados.')),
-          h('div', { class: 'sbot' }, u && boton('Ver mi envío', () => { const k = u.clases[vista++ % u.clases.length]; fijo = { dia: k.dia, min: k.ini }; contarBloques(); elegir(lugares.find((x) => x.letra === k.salon.at(-1)), null); cual = k.salon; fichar(); }), boton('Enviar otra vez', () => sal.sincronizar(true)), boton('Dejar de compartir', () => { sal.dejar(); verSalones(false); }, 'q')));
-        hijos = [cab, ...(elegido && !letra ? [] : [reloj]), ...filas, cual && filas.length && h('p', { class: 'sdet' }, detalle(cual)), (!elegido || filas.length) && ley, prueba];
+        const letra = elegido?.letra, n = S.contar(l, c, sal.vieja, letra), hay = n.libre + n.nose + n.ocupado, plural = (k, a, b) => `${k} ${k === 1 ? a : b}`, que = (s) => S.estado(l, s, c, sal.vieja).que;
+        const abrir = (x) => () => { abre = abre === x ? '' : x; fichar(); }, poner = (x) => { fijo = x; contarBloques(); fichar(); }, elige = (et, ops, v, f) => { const s = h('select', { class: 'ent', 'aria-label': et, onchange: (e) => f(+e.target.value) }, ops.map(([k, t]) => h('option', { value: k }, t))); s.value = v; return s; };
+        const horas = Array.from({ length: 30 }, (_, i) => 390 + i * 30), cerca = horas.reduce((a1, b) => (b <= c.min ? b : a1), 390), momento = fijo ? `${DIAS[c.dia - 1].slice(0, 3)} ${UAX.hora(c.min)}` : 'Ahora';
+        const chip = h('button', { class: 'schip', type: 'button', 'aria-label': `${momento}. Cambiar día y hora`, 'aria-expanded': String(abre === 'hora'), onclick: abrir('hora') }, momento, h('i', { 'aria-hidden': 'true' }));
+        const reloj = abre === 'hora' && h('div', { class: 'scuando' }, elige('Día', DIAS.map((t, i) => [i + 1, t]), c.dia, (dia) => poner({ dia, min: cerca })), elige('Hora', horas.map((m) => [m, UAX.hora(m)]), cerca, (min1) => poner({ dia: c.dia, min: min1 })), fijo && h('button', { class: 'btn', type: 'button', onclick: () => { abre = ''; poner(null); } }, 'Volver a ahora'));
+        if (elegido) {
+          const pisos = letra && hay ? S.pisos(l, letra).reverse() : [], antes = piso; if (pisos.length && !pisos.some(([p]) => p === piso)) piso = (pisos.find(([, ss]) => ss.some((s) => que(s) === 'libre')) ?? pisos[0])[0];
+          hijos = [titulo(elegido.nombre, !letra ? 'No tiene salones en la lista.' : hay ? plural(n.libre, 'libre', 'libres') : 'Todavía no hay salones de este bloque en la lista.', pisos.length > 0 && chip, cerrar1()), pisos.length > 0 && reloj];
+          if (pisos.length) hijos.push(
+            h('div', { class: 'spisos', role: 'group', 'aria-label': 'Piso' }, pisos.map(([p, ss]) => { const k = ss.filter((s) => que(s) === 'libre').length; return h('button', { type: 'button', class: k ? 'hay' : '', 'aria-pressed': String(p === piso), 'aria-label': `Piso ${p}, ${plural(k, 'libre', 'libres')}`, onclick: () => { piso = p; cual = null; fichar(); } }, `Piso ${p}`); })),
+            h('div', { class: 'sfila' + (antes && antes !== pisoVisto ? ' cambia' : '') }, pisos.find(([p]) => p === piso)[1].map((s) => { const e = que(s); return h('button', { type: 'button', class: 'sal ' + (e === 'libre' ? 'vacio' : e), 'aria-pressed': String(cual === s), 'aria-label': `${s}, ${{ libre: 'libre', ocupado: 'ocupado', nose: 'no se sabe' }[e]}`, onclick: () => { cual = cual === s ? null : s; fichar(); } }, h('b', {}, s.slice(0, 3)), h('small', {}, { libre: 'Libre', ocupado: 'Ocupado', nose: '?' }[e])); })),
+            h('p', { class: 'sdet' }, cual ? detalle(cual) : 'Toca un salón para ver más.')); pisoVisto = piso;
+        } else {
+          const u = sal.ultimo, abierto = S.abierto(c);
+          hijos = [titulo(abierto ? plural(n.libre, 'salón libre', 'salones libres') : 'No hay clases a esta hora', abierto ? 'Toca un bloque.' : 'Elige otro día u otra hora.', chip), reloj, (sal.fase || sal.error) && h('p', {}, sal.fase ? `${FASES[sal.fase]}…` : sal.error),
+            h('div', { class: 'sley' }, h('span', {}, h('i', { class: 'vacio' }), 'Libres'), h('span', {}, h('i', { class: 'nose' }, '?'), 'No se sabe'), h('button', { type: 'button', 'aria-expanded': String(abre === 'mas'), onclick: abrir('mas') }, 'Opciones')),
+            abre === 'mas' && h('div', { class: 'spru' }, h('p', {}, u ? `Datos inventados. Tu celular envió ${u.clases.length} clases${u.nuevas ? ` y con eso ${plural(u.nuevas, 'pasó', 'pasaron')} de «?» a ocupado` : '; ya estaban confirmadas'}.` : 'Datos inventados.'),
+              h('div', { class: 'sbot' }, u && boton('Ver mi envío', () => { const k = u.clases[vista++ % u.clases.length]; fijo = { dia: k.dia, min: k.ini }; contarBloques(); elegir(lugares.find((x) => x.letra === k.salon.at(-1)), null); cual = k.salon; piso = cual[0]; fichar(); }), boton('Enviar otra vez', () => sal.sincronizar(true)), boton('Dejar de compartir', () => { sal.dejar(); verSalones(false); })))];
+        }
       }
+      verFicha = [sal.acepto, !!l, sal.fase, sal.error, sal.cuando, elegido?.nombre, cual, piso, abre, c.dia, c.min, !!fijo].join('|');
       const y = ficha.scrollTop; ficha.replaceChildren(...hijos.filter(Boolean)); ficha.scrollTop = nueva ? 0 : y;
       if (nueva) { ficha.classList.remove('nueva'); void ficha.offsetWidth; ficha.classList.add('nueva'); }
       if (H > 1) { meta = desvio(); pedir(); }
     }
-    let vista = 0;
+    let vista = 0, pisoVisto;
 
     // ---------- Mi ubicación (solo en la app) ----------
     const ubicar = () => {
