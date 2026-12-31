@@ -16,6 +16,15 @@ android {
         manifestPlaceholders = [claro: prueba ? 'true' : 'false']
         buildConfigField 'String', 'VERSIONES', '"' + (prueba ?: "https://github.com/${System.getenv('GITHUB_REPOSITORY') ?: 'julzxli/mi-campus-ua'}/releases/latest/download/latest.json") + '"'
     }
+    // APK de prueba de «Salones libres»: gradle assembleDebug -PsalonesServidor=https://… -PsalonesClave=…
+    // Se instala al lado de la app de verdad y no lleva la dirección ni la clave en el repositorio.
+    def salones = findProperty('salonesServidor')
+    defaultConfig {
+        buildConfigField 'String', 'SALONES', '"' + (salones ?: '') + '"'
+        buildConfigField 'String', 'SALONES_CLAVE', '"' + (findProperty('salonesClave') ?: '') + '"'
+        if (salones) { applicationIdSuffix '.salones'; versionNameSuffix '-salones' }
+        manifestPlaceholders += [nombre: salones ? 'Salones prueba' : '@string/app']
+    }
     buildFeatures { buildConfig true }
     signingConfigs { propia {
         if (System.getenv('FIRMA_ARCHIVO')) {

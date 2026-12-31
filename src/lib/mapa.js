@@ -69,12 +69,13 @@
     const limpiar = h('button', { type: 'button', 'aria-label': 'Borrar búsqueda', hidden: true, onclick: () => { caja.value = ''; buscar(); caja.focus(); } }, icono('quitar'));
     const arriba = h('div', { class: 'marriba' }, h('div', { class: 't' }, h('button', { class: 'redondo', type: 'button', 'aria-label': 'Volver', onclick: () => cerrar() }, icono('atras')), h('div', {}, h('h1', {}, 'Sede Norte'), h('p', {}, 'Mapa de la Universidad del Atlántico'))), h('label', { class: 'busca' }, icono('buscar'), caja, limpiar), res);
     const aguja = icono('norte'), bNorte = h('button', { type: 'button', class: 'norte', 'aria-label': 'Poner el norte arriba', onclick: () => volar({ giro: 0 }) }, aguja), bYo = UAX.enApp && h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => ubicar() }, icono('punto'), 'Mi ubicación');
-    const ficha = h('div', { class: 'carta', role: 'status' }), abajo = h('div', { class: 'mabajo' }, h('div', { class: 'mbot' }, h('small', {}, '© colaboradores de OpenStreetMap'), bNorte, bYo), ficha);
+    const bSal = UAX.Salones && h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => verSalones(!modo) }, icono('edificio'), 'Salones libres');
+    const ficha = h('div', { class: 'carta', role: 'status' }), abajo = h('div', { class: 'mabajo' }, h('div', { class: 'mbot' }, h('small', {}, '© colaboradores de OpenStreetMap'), bNorte, bYo, bSal), ficha);
     const yo = h('div', { class: 'yo', hidden: true }, h('u', { hidden: true }), h('i')), el = h('div', { class: 'mapa' + (ancha ? ' ancha' : ''), role: 'dialog', tabIndex: -1, 'aria-modal': 'true', 'aria-label': 'Mapa de la Sede Norte' }, lienzo, rotulos, yo, arriba, abajo);
     const marcas = lugares.filter((l) => l.n).map((l) => { const r = h('span', { class: 'rt' + (l.letra ? ' l' : '') }, l.corto); rotulos.append(r); return { l, r }; });
 
     // ---------- Cámara ----------
-    const cam = { x: 0, y: 0, d: 900, giro: 0, alza: .95 }; let W = 1, H = 1, off = 0, base, vivo = true, sucio = false, vuelo = null, impulso = null, crece = calma ? 1 : 0, brillo = 0;
+    const cam = { x: 0, y: 0, d: 900, giro: 0, alza: .95 }; let W = 1, H = 1, off = 0, meta = 0, base, vivo = true, sucio = false, vuelo = null, impulso = null, crece = calma ? 1 : 0, brillo = 0;
     const ejes = () => { const s = sin(cam.giro), c = cos(cam.giro), S = sin(cam.alza), C = cos(cam.alza); return base = { r: [c, -s, 0], v: [s * C, c * C, -S], u: [s * S, c * S, C] }; };
     const pantalla = (x, y, z) => { const { r, v, u } = base, a1 = x - cam.x, b = y - cam.y, w = a1 * v[0] + b * v[1] + z * v[2] + cam.d; return [(1 + FOV * (a1 * r[0] + b * r[1]) * H / W / w) * W / 2, (1 - FOV * (a1 * u[0] + b * u[1] + z * u[2]) / w - off) * H / 2, w]; };
     const suelo = (px, py, z = 0) => { const { r, v, u } = base, nx = (px / W * 2 - 1) * W / H / FOV, ny = (1 - py / H * 2 - off) / FOV, d = [0, 1, 2].map((i) => v[i] + r[i] * nx + u[i] * ny), t = (z + v[2] * cam.d) / min(d[2], -.05); return [cam.x - v[0] * cam.d + d[0] * t, cam.y - v[1] * cam.d + d[1] * t]; };
@@ -134,6 +135,7 @@
       if (crece < 1) { crece = min(1, crece + dt / 700); sigue = true; }
       const br = elegido?.n ? 1 : 0; if (brillo !== br) { brillo = calma ? br : br ? min(1, brillo + dt / 220) : 0; if (brillo !== br) sigue = true; }
       if (pos && (pos.x !== pos.ax || pos.y !== pos.ay || pos.e !== pos.ae)) { const f = calma ? 1 : 1 - .99 ** dt; for (const [k, v] of [['x', 'ax'], ['y', 'ay'], ['e', 'ae']]) { pos[k] += (pos[v] - pos[k]) * f; if (abs(pos[v] - pos[k]) < .05) pos[k] = pos[v]; } if (siguiendo && !vuelo) { cam.x = pos.x; cam.y = pos.y; } sigue = true; }
+      if (abs(meta - off) > .002) { off = calma ? meta : off + (meta - off) * (1 - .99 ** dt); sigue = true; }
       limites(); ejes();
       if (gl && !gl.isContextLost()) {
         const { r, v, u: U } = base, F = FOV, as = H / W, n = max(5, cam.d * .15), f = cam.d * 4 + 1500, A = (f + n) / (f - n), B = -2 * f * n / (f - n), T = [cam.x, cam.y, 0], punto = (q) => -(q[0] * T[0] + q[1] * T[1]), rx = punto(r), uy = punto(U), vz = punto(v) + cam.d, m = [];
@@ -162,7 +164,7 @@
 
     // ---------- Elegir y buscar ----------
     const elegir = (l, s = null, ir = true) => {
-      elegido = l; salon = s; brillo = 0; if (l && ir) { siguiendo = false; volar({ x: l.c[0], y: l.c[1], d: min(cam.d, 330) }); } fichar(true); pedir();
+      elegido = l; salon = s; cual = null; brillo = 0; if (l && ir) { siguiendo = false; volar({ x: l.c[0], y: l.c[1], d: min(cam.d, 330) }); } fichar(true); pedir();
     };
     const buscar = () => {
       const t = caja.value, l = UAX.buscarLugar(t); limpiar.hidden = !t; const s = !l.length && UAX.leerSalon(t);
@@ -174,6 +176,7 @@
     const ESTADOS = { buscando: ['Buscando tu ubicación', 'Usa el GPS del celular, no internet. Sin datos puede tardar unos minutos; ayuda salir a un lugar abierto.'], permiso: ['Falta el permiso de ubicación', 'Sin él no podemos mostrar tu punto. El resto del mapa funciona igual.', 'Abrir permisos'], apagada: ['La ubicación del celular está apagada', 'Enciéndela y vuelve a tocar «Mi ubicación».', 'Encender'], sin3d: ['Este celular no puede dibujar el mapa en 3D', 'Puedes buscar un salón para saber su bloque y su piso.'], nohay: ['Este celular no tiene GPS', 'El resto del mapa funciona igual.'] };
     let fichaAntes = '';
     const fichar = (nueva) => {
+      if (modo) return fichaSalones(nueva);
       let t, sub, bot, x = false; const aqui = pos && UAX.dondeEstoy([pos.ax, pos.ay], pos.ae), vieja = pos && Date.now() - pos.hora > 30e3;
       if (elegido) {
         x = true; const d = pos && !aqui.fuera && lejos([pos.ax, pos.ay], elegido.forma), p = elegido.pisos; t = salon ? `Salón ${salon.salon}` : elegido.nombre;
@@ -187,9 +190,54 @@
       if (nueva && otra) { ficha.classList.remove('nueva'); void ficha.offsetWidth; ficha.classList.add('nueva'); }
     };
 
+    // ---------- Salones libres (solo en los APK de prueba) ----------
+    const S = UAX.Salones, DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    let modo = false, fijo = null, cual = null, verFicha = '';
+    const sal = S?.crear(() => { if (vivo && modo) { contarBloques(); fichar(true); } });
+    const cuando = () => fijo ?? S.ahora();
+    const contarBloques = () => {
+      const l = modo && sal.acepto && sal.lista; for (const { l: x, r } of marcas) {
+        if (!x.letra) continue; const c = l && S.contar(l, cuando(), sal.vieja, x.letra), hay = c && c.libre + c.ocupado > 0; r.className = 'rt l' + (r.classList.contains('fu') ? ' fu' : '') + (c ? hay ? c.libre ? '' : ' cero' : ' nose' : '');
+        r.replaceChildren(x.corto, ...(c ? [h('i', {}, hay ? String(c.libre) : '?')] : []));
+      } medidas = false; pedir();
+    };
+    function verSalones(si) {
+      modo = si; cual = null; verFicha = fichaAntes = ''; bSal.setAttribute('aria-pressed', String(si)); if (si) { siguiendo = false; sal.sincronizar(); }
+      elegido = null; brillo = 0; ficha.classList.toggle('salones', si); contarBloques(); fichar(true); meta = desvio(); volar(cabe());
+    }
+    const detalle = (s) => textoSalon(s).replace('..', '.');
+    const textoSalon = (s) => {
+      const e = S.estado(sal.lista, s, cuando(), sal.vieja), c = e.clase && `${UAX.titulo(e.clase.materia)}, grupo ${e.clase.grupo}`;
+      return `${s}: ` + (e.que === 'libre' ? `libre hasta las ${UAX.hora(e.hasta)}, sin clase programada.` : e.que === 'ocupado' ? `ocupado hasta las ${UAX.hora(e.clase.fin)}. ${c}.` : { uno: `no se sabe. Un solo celular vio ${c}.`, vieja: 'no se sabe. La lista tiene más de 14 días.', cerrado: 'no se sabe. A esta hora no hay clases en la lista.', faltan: 'no se sabe. Faltan programas por leer.' }[e.porque]);
+    };
+    const FASES = { leyendo: 'Leyendo el horario inventado', enviando: 'Enviando el horario inventado', bajando: 'Bajando la lista de salones' };
+    function fichaSalones(nueva) {
+      const boton = (t, f, cl = '') => h('button', { class: 'btn ' + cl, type: 'button', disabled: !!sal.fase, onclick: f }, t), titulo = (t, sub, x) => h('div', { class: 'linea' }, h('div', {}, h('b', {}, t), sub && h('p', {}, sub)), x && h('button', { class: 'redondo', type: 'button', 'aria-label': 'Quitar selección', onclick: () => elegir(null) }, icono('quitar')));
+      let hijos; const c = cuando(), l = sal.lista, clave = [sal.acepto, !!l, sal.fase, sal.error, sal.cuando, elegido?.nombre, cual, c.dia, c.min, !!fijo].join('|'); if (clave === verFicha) return; verFicha = clave;
+      if (!sal.acepto) hijos = [titulo('Para ver los salones, compartes horarios', 'Esta es una prueba: tu app envía un horario inventado. No envía tu nombre, tus notas ni tu horario real.'), h('div', { class: 'sbot' }, boton('Compartir y ver', () => sal.aceptar(), 'p'), boton('Ahora no', () => verSalones(false)))];
+      else if (!l) hijos = [titulo(sal.fase ? FASES[sal.fase] : 'Todavía no hay lista de salones', sal.fase ? 'Tarda unos segundos.' : sal.error), !sal.fase && h('div', { class: 'sbot' }, boton('Reintentar', () => sal.sincronizar(true), 'p'))];
+      else {
+        const letra = elegido?.letra, n = S.contar(l, c, sal.vieja, letra), hay = n.libre + n.nose + n.ocupado, plural = (k, a, b) => `${k} ${k === 1 ? a : b}`;
+        const poner = (x) => { fijo = x; contarBloques(); fichar(); }, elige = (et, ops, v, f) => { const s = h('select', { class: 'ent', 'aria-label': et, onchange: (e) => f(+e.target.value) }, ops.map(([k, t]) => h('option', { value: k }, t))); s.value = v; return s; };
+        const horas = Array.from({ length: 30 }, (_, i) => 390 + i * 30), cerca = horas.reduce((a1, b) => (b <= c.min ? b : a1), 390);
+        const reloj = h('div', { class: 'scuando' }, h('button', { class: 'btn', type: 'button', 'aria-pressed': String(!fijo), onclick: () => poner(null) }, 'Ahora'), elige('Día', DIAS.map((t, i) => [i + 1, t]), c.dia, (dia) => poner({ dia, min: cerca })), elige('Hora', horas.map((m) => [m, UAX.hora(m)]), cerca, (min1) => poner({ dia: c.dia, min: min1 })));
+        const ley = h('div', { class: 'sley' }, [['libre', 'Libre', '✓'], ['nose', 'No se sabe', '?'], ['ocupado', 'Ocupado', '']].map(([k, t, m]) => h('span', {}, h('i', { class: 'sal ' + k, 'aria-hidden': 'true' }, m), t)));
+        const cab = elegido && !letra ? titulo(elegido.nombre, 'No tiene salones en la lista.', true) : letra ? titulo(elegido.nombre, hay ? `${plural(n.libre, 'libre', 'libres')}, ${n.nose} sin datos y ${plural(n.ocupado, 'ocupado', 'ocupados')}.` : 'Todavía no hay salones de este bloque en la lista.', true)
+          : titulo(S.abierto(c) ? `${plural(n.libre, 'salón libre', 'salones libres')}${fijo ? '' : ' ahora'}` : 'No hay clases a esta hora', S.abierto(c) ? 'El número dice cuántos hay en cada bloque. Toca uno para verlos.' : 'Elige otro día u otra hora para ver los salones.');
+        const filas = letra && hay ? S.pisos(l, letra).map(([p, ss]) => h('div', { class: 'spiso' }, h('span', {}, `Piso ${p}`), h('div', {}, ss.map((s) => { const e = S.estado(l, s, c, sal.vieja).que; return h('button', { type: 'button', class: 'sal ' + e, 'aria-pressed': String(cual === s), 'aria-label': `${s}, ${{ libre: 'libre', ocupado: 'ocupado', nose: 'no se sabe' }[e]}`, onclick: () => { cual = cual === s ? null : s; fichar(); } }, s.slice(0, 3), e === 'nose' && h('b', {}, '?')); })))) : [];
+        const u = sal.ultimo, prueba = !elegido && h('div', { class: 'spru' }, h('p', {}, sal.fase ? `${FASES[sal.fase]}…` : sal.error || (u ? `Datos inventados. Tu celular envió ${u.clases.length} clases${u.nuevas ? ` y con eso ${plural(u.nuevas, 'pasó', 'pasaron')} de «?» a ocupado` : '; ya estaban confirmadas'}.` : 'Datos inventados.')),
+          h('div', { class: 'sbot' }, u && boton('Ver mi envío', () => { const k = u.clases[vista++ % u.clases.length]; fijo = { dia: k.dia, min: k.ini }; contarBloques(); elegir(lugares.find((x) => x.letra === k.salon.at(-1)), null); cual = k.salon; fichar(); }), boton('Enviar otra vez', () => sal.sincronizar(true)), boton('Dejar de compartir', () => { sal.dejar(); verSalones(false); }, 'q')));
+        hijos = [cab, ...(elegido && !letra ? [] : [reloj]), ...filas, cual && filas.length && h('p', { class: 'sdet' }, detalle(cual)), (!elegido || filas.length) && ley, prueba];
+      }
+      const y = ficha.scrollTop; ficha.replaceChildren(...hijos.filter(Boolean)); ficha.scrollTop = nueva ? 0 : y;
+      if (nueva) { ficha.classList.remove('nueva'); void ficha.offsetWidth; ficha.classList.add('nueva'); }
+      if (H > 1) { meta = desvio(); pedir(); }
+    }
+    let vista = 0;
+
     // ---------- Mi ubicación (solo en la app) ----------
     const ubicar = () => {
-      if (pos && estado === 'si') { siguiendo = true; elegido = null; irAYo(); fichar(true); return; }
+      if (modo) verSalones(false); if (pos && estado === 'si') { siguiendo = true; elegido = null; irAYo(); fichar(true); return; }
       estado = 'buscando'; siguiendo = true; elegido = null; UAX.nativo({ ubicar: 1 }); fichar(true); pedir();
     };
     const irAYo = () => { if (lejos([pos.ax, pos.ay], predio) > 250) { siguiendo = false; volar(cabe()); } else volar({ x: pos.ax, y: pos.ay, d: min(cam.d, 300) }); };
@@ -203,7 +251,7 @@
     };
     const volvio = () => { if (!document.hidden && !/^(no|nohay)$/.test(estado)) UAX.nativo({ ubicar: 1, sinPreguntar: 1 }); pedir(); };
     if (bYo) { globalThis.UAXNativo?.addEventListener?.('message', oir); document.addEventListener('visibilitychange', volvio); }
-    const reloj = setInterval(() => { if (pos && !document.hidden) fichar(); }, 10e3);
+    const reloj = setInterval(() => { if (document.hidden) return; if (modo && !fijo && sal.lista) contarBloques(); if (pos || modo) fichar(); }, 10e3);
 
     // ---------- Dedos, ratón y teclado ----------
     const dedos = new Map(); let gesto = null, toque = null;
@@ -243,14 +291,15 @@
     };
 
     // ---------- Vida ----------
-    const medir = () => { const r = el.getBoundingClientRect(); if (!r.width) return; W = lienzo.clientWidth; H = lienzo.clientHeight; const k = min(2, devicePixelRatio || 1); lienzo.width = Math.round(W * k); lienzo.height = Math.round(H * k); medidas = false; off = ancha ? 0 : (abajo.offsetHeight - (arriba.offsetHeight - res.offsetHeight)) / H * .8; ejes(); };
+    const desvio = () => (ancha ? 0 : (abajo.offsetHeight - (arriba.offsetHeight - res.offsetHeight)) / H * .8);
+    const medir = () => { const r = el.getBoundingClientRect(); if (!r.width) return; W = lienzo.clientWidth; H = lienzo.clientHeight; const k = min(2, devicePixelRatio || 1); lienzo.width = Math.round(W * k); lienzo.height = Math.round(H * k); medidas = false; off = meta = desvio(); ejes(); };
     let primera = true; const mira = new ResizeObserver(() => { medir(); if (primera && W > 1) { primera = false; Object.assign(cam, cabe()); } cuadro(performance.now()); });
     lienzo.addEventListener('webglcontextlost', (e) => e.preventDefault()); lienzo.addEventListener('webglcontextrestored', () => { preparar(); pedir(); });
     const vestir = (n, an) => { a = n; ancha = an; el.classList.toggle('ancha', an); UAX.vestir(el, a); pintura(); if (gl && !gl.isContextLost()) geometria(); medidas = false; pedir(); };
     UAX.vestir(el, a); pintura(); if (!preparar()) { gl = null; lienzo.hidden = rotulos.hidden = true; estado = 'sin3d'; }
     fichar(); mira.observe(el);
     return { el, vestir,
-      atras: () => { if (caja.value) { caja.value = ''; buscar(); return true; } if (elegido) { elegir(null); return true; } return false; },
+      atras: () => { if (caja.value) { caja.value = ''; buscar(); return true; } if (elegido) { elegir(null); return true; } if (modo) { verSalones(false); return true; } return false; },
       quitar: () => { vivo = false; mira.disconnect(); clearInterval(reloj); document.removeEventListener('visibilitychange', volvio); globalThis.UAXNativo?.removeEventListener?.('message', oir); if (estado !== 'no') UAX.nativo?.({ ubicar: 0 }); gl?.getExtension('WEBGL_lose_context')?.loseContext(); } };
   };
 })();

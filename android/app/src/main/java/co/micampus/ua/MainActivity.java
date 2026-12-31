@@ -363,6 +363,7 @@ public class MainActivity extends Activity {
             else if (ubicacion.empezar(resp, o.has("sinPreguntar"))) requestPermissions(Ubicacion.PERMISOS, UBICACION);
         } else if (o.has("ajustesUbicacion")) Ubicacion.ajustes(this, o.getString("ajustesUbicacion"));
         else if (o.has("cuenta")) atenderCuenta(o, resp);
+        else if (o.has("salones") && !BuildConfig.SALONES.isEmpty()) Salones.pedir(this, o.getJSONObject("salones"), resp);
         else if (o.has("segundoPlano")) segundoPlano();
         else if (o.has("permisos")) {
             esperaPermisos = resp;

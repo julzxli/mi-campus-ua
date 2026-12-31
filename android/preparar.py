@@ -1,5 +1,5 @@
 """Une la interfaz (src/) en un solo archivo para la app: assets/campus.js"""
-import json, pathlib
+import json, os, pathlib
 R = pathlib.Path(__file__).parent.parent; S = R / 'src'
 t = lambda p: (S / p).read_text('utf-8')
 base = t('lib/base.js').replace('UAX.api = globalThis.browser ?? globalThis.chrome;', 'UAX.api = UAX_API;').replace('var UAX = globalThis.UAX = {};', 'const UAX = { enApp: true };').replace("ENTRAR = 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp'", "ENTRAR = 'https://www.uniatlantico.edu.co/#mi-campus'")
@@ -23,6 +23,7 @@ const velo = document.createElement('style'); velo.textContent = {json.dumps(t('
 {t('lib/recordatorios.js')}
 if ((() => {{ try {{ return window === top || parent.document.body?.tagName === 'FRAMESET'; }} catch {{ return false; }} }})()) {{ // el mapa solo se abre desde la pantalla principal
 {t('lib/sede-norte.js')}
+{t('lib/salones.js') if os.environ.get('SALONES_PRUEBA') else ''}
 {t('lib/mapa.js')}
 }}
 for (const k of ['alert', 'confirm']) {{ const f = window[k]; window[k] = (m) => f.call(window, UAX.reparar(String(m ?? ''))); }} // repone tildes perdidas
