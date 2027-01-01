@@ -235,6 +235,23 @@
     return { caja, items };
   }
 
+  // Las pestañas abiertas de Academusoft: su nombre y el control que las cierra, de la más vieja a la más nueva.
+  // Solo cuentan las que llevan el nombre de una opción del menú, así que la inicial y «Cerrar sesión» quedan fuera.
+  UAX.leerPestanas = (items) => {
+    const nombres = new Map(items.filter((i) => !i.esGrupo).map((i) => [plano(i.texto), i.texto])), menu = leerArbol()?.caja ?? leerMenu()?.caja, out = [];
+    const deOpcion = (t) => nombres.get(t) ?? (/^.{4,}(\.\.\.|…)$/.test(t) ? [...nombres].find(([n]) => n.startsWith(t.replace(/\s*(\.\.\.|…)$/, '')))?.[1] : undefined);
+    for (const e of document.body.querySelectorAll('a,img,span,button,input,i,b,div,td,li')) {
+      if (e.childElementCount > 1 || e.closest('uax-app') || menu?.contains(e)) continue;
+      const t = plano(e.textContent || (e.type === 'button' ? e.value : '')); if (t && !/^(x|×|✕|✖|\[x\]|cerrar)$/.test(t)) continue;
+      const s = plano([e.id, e.getAttribute('class'), e.title, e.alt, e.getAttribute('onclick'), e.getAttribute('href'), (e.getAttribute('src') || '').split('/').pop()].join(' '));
+      if (!(t || /cerrar|close(?!d)|remove_?tab/.test(s)) || /sesion|salir|logout|(window|self|top)\.close/.test(s) || e.querySelector('iframe')) continue;
+      let c = e.parentElement, n = ''; for (let k = 0; c && c !== document.body && k < 6 && !n; k++, c = c.parentElement) n = plano(c.textContent).replace(/^(x|×|✕|✖|\[x\]|cerrar) | ?(x|×|✕|✖|\[x\]|cerrar)$/g, '').trim();
+      const texto = n && deOpcion(n); if (!texto) continue;
+      const ya = out.findIndex((o) => o.el.contains(e)); if (ya >= 0) out[ya].el = e; else out.push({ texto, el: e });
+    }
+    return out;
+  };
+
   // Accesos del Campus IT. El portal los pone como imágenes, a veces con el nombre dibujado y sin texto:
   // entonces el nombre sale del enlace o del nombre del archivo.
   const APPS = [[/academicoestudiante|academico_?est/, 'Académico Estudiante'], [/inscripciongrado|segurogrado|grados/, 'Inscripción a grados'], [/evaluacion|encuesta/, 'Evaluación docente'], [/inscripcionlinea|ind_ins_pub/, 'Inscripción en línea'], [/correo|mail/, 'Correo'], [/biblioteca/, 'Biblioteca'], [/moodle|sicvi|aula/, 'Aula virtual']];
