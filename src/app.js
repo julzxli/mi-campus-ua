@@ -32,7 +32,13 @@
 
   // ¿Somos la pantalla principal? (tope, o un marco cuyos padres son solo <frameset>)
   const principal = (() => { try { for (let w = window; w !== w.parent; w = w.parent) if (w.parent.document.body?.tagName !== 'FRAMESET') return false; return true; } catch { return false; } })();
-  if (!principal && (innerHeight < 60 || innerWidth < 200)) { raizHtml.dataset.uax = 'off'; return; }
+  // El portal puede cargar una pestaña oculta, con tamaño cero: se espera a que la muestre. Los marcos de utilería nunca crecen.
+  const chico = () => innerHeight < 60 || innerWidth < 200;
+  if (!principal && chico()) {
+    raizHtml.dataset.uax = 'off';
+    await new Promise((r) => { const ver = () => { if (!chico()) { removeEventListener('resize', ver); r(); } }; addEventListener('resize', ver); });
+    if (a.on) raizHtml.dataset.uax = 'espera';
+  }
 
   UAX.ponerFuentes();
   const host = document.createElement('uax-app'), sombra = host.attachShadow({ mode: 'open' }), lienzo = h('div');
@@ -247,15 +253,55 @@
     camino = v === 'inicio' ? [] : igual(aqui)(alla) ? camino : [...camino.filter((x) => !igual(aqui)(x) && !igual(alla)(x)), aqui];
     vista = v; if (t) actual = t;
   };
+  // ---------- Pestañas del portal ----------
+  // Cada opción abre una pestaña dentro de Academusoft y el portal tiene un límite. Quedan a lo sumo dos, además de la inicial:
+  // antes de abrir otra se cierran las más viejas con su propio botón.
+  let pedido = null, turnoUso = 0, cerrando = 0, reabre = null; // pedido: lo último que se le pidió al portal
+  const usos = new Map();
+  const tocar = (el) => { if (UAX.enApp) el.click(); else el.dispatchEvent(new CustomEvent('uax-pulsar', { bubbles: true })); };
+  const liberar = (i, quedan = 1) => {
+    const ps = UAX.leerPestanas(items()).filter((x) => x.texto !== i.texto).sort((x, y) => (usos.get(x.texto) ?? 0) - (usos.get(y.texto) ?? 0)), sobran = ps.slice(0, Math.max(0, ps.length - quedan));
+    if (sobran.length) cerrando = Date.now(); sobran.forEach((x) => tocar(x.el)); return sobran.length;
+  };
+  const abrirPestana = (i) => { if (!i.esGrupo) { liberar(i); usos.set(i.texto, ++turnoUso); } pedido = { i }; pulsar(i.el); };
+  // Si no hay cómo cerrarlas, se vuelve a cargar Academusoft, que arranca solo con la inicial, y se abre lo pedido.
+  const recargar = (i) => {
+    try { sessionStorage.setItem('uax-reabrir', JSON.stringify({ t: i.texto, g: i.grupo, camino })); sessionStorage.setItem('uax-recargo', Date.now()); } catch { return false; }
+    location.replace(location.pathname + location.search); return true;
+  };
+  function avisoPortal(e) { // los alert y confirm del portal pasan por aquí antes de verse (puente.js)
+    if (!a.on || modelo?.tipo !== 'academico') return;
+    const [tipo, t] = [e.detail.slice(0, 7), plano(e.detail.slice(8))];
+    if (tipo === 'confirm') { if (/pesta/.test(t) && Date.now() - cerrando < 1500) e.preventDefault(); return; }
+    if (!pedido || !/limite de pesta|cerrar alguna pesta/.test(t)) return;
+    e.preventDefault(); const p = pedido;
+    setTimeout(() => {
+      if (pedido !== p) return; // ya se tocó otra cosa
+      if (!p.otra && liberar(p.i, 0)) { p.otra = true; setTimeout(() => { if (pedido === p) pulsar(p.i.el); }, 250); return; }
+      if (fondo?.actual) { fondo.cola = []; return leido(); } // leer por detrás no vale una recarga
+      if (Date.now() - (+dato('uax-recargo') || 0) > 20e3 && recargar(p.i)) return;
+      ponerCarga(false); if (dejado) { dejado.tarda = true; pintar(); }
+    });
+  }
+  function retomar() { // después de recargar: la pantalla pedida aparece de una vez, sin pasar por Hoy
+    if (modelo.tipo !== 'academico') return;
+    try { reabre = JSON.parse(sessionStorage.getItem('uax-reabrir')); sessionStorage.removeItem('uax-reabrir'); } catch { reabre = null; }
+    if (!reabre) return; vista = 'pagina'; actual = reabre.t; camino = reabre.camino ?? []; cargando = true;
+    const d = dejado = { m: null, d: null, tarda: false }; relojEspera = setTimeout(() => { if (dejado === d) { reabre = null; d.tarda = true; pintar(); } }, 15e3);
+  }
+  function seguirReabrir() {
+    if (!reabre) return; const i = items().find((x) => x.texto === reabre.t); if (i) { reabre = null; dejado = null; pedir(i); return pintar(); }
+    const g = reabre.g && !reabre.toco && items().find((x) => x.texto === reabre.g); if (g) { reabre.toco = true; pulsar(g.el); }
+  }
   // El portal deja a la vista el apartado anterior hasta que responde: mientras tanto no se muestra.
   const docDe = (m) => { try { return m?.contentDocument; } catch { return null; } };
   const pedir = (i) => {
     if (fuera()) { dejado = null; return; } // se muestra la copia
     const m = modelo.marco; ponerCarga(!!fondo?.actual || cargando);
     if (fondo?.actual) { fondo.luego = i; dejado = { m, d: docDe(m), tarda: false }; return; } // hay una lectura a medias: lo tocado va en cuanto termine
-    dejado = m && rotulos.get(m) !== i.texto ? { m, d: docDe(m), tarda: false } : null; clearTimeout(relojEspera); if (dejado) relojEspera = setTimeout(() => { if (dejado) { dejado.tarda = true; pintar(); } }, 15e3); pulsar(i.el);
+    dejado = m && rotulos.get(m) !== i.texto ? { m, d: docDe(m), tarda: false } : null; clearTimeout(relojEspera); if (dejado) relojEspera = setTimeout(() => { if (dejado) { dejado.tarda = true; pintar(); } }, 15e3); abrirPestana(i);
   };
-  const sigueElViejo = () => { if (fondo?.luego) return true; if (dejado && (modelo.marco !== dejado.m || docDe(dejado.m) !== dejado.d)) { dejado = null; clearTimeout(relojEspera); } return !!dejado; };
+  const sigueElViejo = () => { if (fondo?.luego || reabre) return true; if (dejado && (modelo.marco !== dejado.m || docDe(dejado.m) !== dejado.d)) { dejado = null; clearTimeout(relojEspera); } return !!dejado; };
   const volver = () => {
     sentido = -1; quiereNotas = 0; const x = camino.pop() ?? { vista: 'inicio' }; vista = x.vista; if (vista !== 'pagina') return;
     const i = items().find((k) => k.texto === x.actual); if (!i) { vista = 'inicio'; camino = []; return; }
@@ -270,7 +316,7 @@
     if (i.esGrupo) { if (!i.grupo) { abierto = i.texto; hoja = 'grupo'; } if (i.grupo || !hijos) pulsar(i.el); pintar(); return; }
     // Algunos servicios traen sus opciones después de tocarlos: se espera un momento y, si no llegan, se abre la página.
     if (hijos || /^(calificaciones|vacacional|certificados|hoja de vida)$/.test(plano(i.texto))) {
-      abierto = i.texto; hoja = 'grupo'; if (!hijos) { pulsar(i.el); setTimeout(() => { if (hoja === 'grupo' && abierto === i.texto && !modelo.menu?.items.some((x) => x.grupo === i.texto)) { hoja = null; pasarA('pagina', i.texto); pintar(); } }, 2500); } pintar(); return;
+      abierto = i.texto; hoja = 'grupo'; if (!hijos) { abrirPestana(i); setTimeout(() => { if (hoja === 'grupo' && abierto === i.texto && !modelo.menu?.items.some((x) => x.grupo === i.texto)) { hoja = null; pasarA('pagina', i.texto); pintar(); } }, 2500); } pintar(); return;
     }
     const orden = [/^horario$/, SEMESTRE], lugar = (t) => { const n = orden.findIndex((re) => re.test(plano(t))); return n < 0 ? 9 : n; };
     sentido = vista === 'pagina' && lugar(i.texto) < lugar(actual) || vista === 'todo' && lugar(i.texto) < 9 ? -1 : 1;
@@ -284,7 +330,7 @@
   const irNotas = () => {
     const n = notasDe(), p = padreNotas(); if (n) return abrir(n); if (!p) return; if (modelo.fuera) return abrir(p);
     if (items().some((x) => x.grupo === p.texto)) return abrir(p);
-    const pedido = quiereNotas = Date.now(); ponerCarga(true); pulsar(p.el);
+    const pedido = quiereNotas = Date.now(); ponerCarga(true); abrirPestana(p);
     setTimeout(() => { if (quiereNotas !== pedido) return; quiereNotas = 0; ponerCarga(false); if (items().some((x) => x.grupo === p.texto) || p.esGrupo) return abrir(p); pasarA('pagina', p.texto); pintar(); }, 2500);
   };
   const seguirNotas = () => { if (!quiereNotas) return; const n = notasDe(); if (n) abrir(n); };
@@ -308,7 +354,7 @@
     if (!fondo || fondo.actual || fondo.elige) return;
     if (vista !== 'inicio' || document.hidden || fuera()) { setTimeout(leerSiguiente, 2000); return; }
     const paso = fondo.cola.shift(); if (!paso) { fondo = null; pintar(); return; }
-    const [k, cual] = paso, i = cual(), padre = !i && k === 'notas' && padreNotas(), pide = (x) => { fondo.actual.texto = x.texto; fondo.actual.docs = [...document.querySelectorAll('iframe')].map(docDe); pulsar(x.el); };
+    const [k, cual] = paso, i = cual(), padre = !i && k === 'notas' && padreNotas(), pide = (x) => { fondo.actual.texto = x.texto; fondo.actual.docs = [...document.querySelectorAll('iframe')].map(docDe); abrirPestana(x); };
     if (!i && !padre) return leerSiguiente();
     fondo.actual = { k }; fondo.reloj = setTimeout(leido, 12e3); pide(i || padre);
     // El portal trae las opciones de «Calificaciones» después de tocarla. Si no llegan ni abre una página, se sigue con lo demás.
@@ -672,10 +718,10 @@
   function leerYpintar() {
     if (!activo || modelo?.tipo === 'login') return;
     const n = leerPagina(), f = huella(n); setTimeout(mirarMenu);
-    if (f === firma && modelo) { modelo = n.menu ? n : modelo; if (dejado && vista === 'pagina' && !sigueElViejo()) pintar(); seguirNotas(); return; }
+    if (f === firma && modelo) { modelo = n.menu ? n : modelo; if (dejado && vista === 'pagina' && !sigueElViejo()) pintar(); seguirNotas(); seguirReabrir(); return; }
     const escribe = sombra.activeElement?.matches('input.ent,textarea.ent');
     if (escribe && modelo && Date.now() - ultimaTecla < 900) { clearTimeout(espera); espera = setTimeout(leerYpintar, 950); return; }
-    firma = f; modelo = n; excel = ''; if (n.nombre) sessionStorage.setItem(recuerdo, n.nombre); pasarPrograma(); anotar(); pintar(); avisarLeida(); anotarSesion(); seguirNotas(); ponerseAlDia();
+    firma = f; modelo = n; excel = ''; if (n.nombre) sessionStorage.setItem(recuerdo, n.nombre); pasarPrograma(); anotar(); pintar(); avisarLeida(); anotarSesion(); seguirNotas(); seguirReabrir(); ponerseAlDia();
   }
   // En la app: dónde retomar la sesión al reabrir. La respuesta al formulario no se puede volver a pedir; su inicio es index.jsp.
   let anotada;
@@ -686,17 +732,23 @@
   }
   let ultimaTecla = 0; host.addEventListener('input', () => { ultimaTecla = Date.now(); });
 
+  // Algunas páginas (Matrícula en Línea) llegan vacías y el portal las llena después.
+  const llegaContenido = (hay) => new Promise((r) => {
+    let reloj; const mirar = () => { clearTimeout(reloj); reloj = setTimeout(() => { if (!hay()) return; o.disconnect(); r(); }, 60); }, o = new MutationObserver(mirar);
+    o.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class'] }); addEventListener('load', mirar, { once: true });
+  });
   await cargarAvisos();
   try {
     modelo = leerPagina();
-    const vacia = modelo.tipo === 'pagina' && !modelo.bloques.length;
+    const sinNada = () => modelo.tipo === 'pagina' && !modelo.bloques.length;
+    let vacia = sinNada();
     if (modelo.tipo === 'vencida' && principal && a.on && !document.referrer.includes('/academusoft/') && Date.now() - (+sessionStorage.getItem('uax-paso') || 0) > 60000) {
       sessionStorage.setItem('uax-paso', Date.now()); entrar(); return; // primera entrada: el aviso no significa nada malo
     }
     // Ese aviso es una página con solo una imagen: se deja oculta hasta que el portal pase a la siguiente.
     const hayLetras = () => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) if (n.data.trim() && !/^(SCRIPT|STYLE|NOSCRIPT)$/.test(n.parentNode.tagName)) return true; return false; };
     const aviso = vacia && (/cargando su configuraci/i.test(document.body.textContent) || (!!document.querySelector('img') && !document.querySelector('a,input,select,textarea,button,iframe,object,embed') && !hayLetras()));
-    if (vacia && !document.querySelector('iframe')) { raizHtml.dataset.uax = aviso ? 'espera' : 'off'; if (!principal) return; }
+    if (vacia && !document.querySelector('iframe')) { raizHtml.dataset.uax = aviso ? 'espera' : 'off'; if (!principal) { await llegaContenido(() => { modelo = leerPagina(); return !sinNada(); }); vacia = false; } }
     if (modelo.tipo === 'otroEquipo' && a.on) {
       UAX.nativo?.({ mensaje: 'Se cerró tu sesión anterior en otro equipo.' });
       document.body.append(host); if (!UAX.enApp) pintar();
@@ -704,10 +756,10 @@
     }
     firma = huella(modelo); if (modelo.nombre) sessionStorage.setItem(recuerdo, modelo.nombre);
     document.body.append(host); mirarMenu(); pasarPrograma(); anotar(); sincronizar();
-    if (principal) { document.addEventListener('uax-recordatorios', abrirRecordatorios); document.addEventListener('uax-programa', preguntaron); document.addEventListener('uax-leida', yaLlego); if (UAX.enApp) { addEventListener('online', alConectar); addEventListener('offline', () => pintar()); } }
+    if (principal) { document.addEventListener('uax-aviso', avisoPortal); retomar(); document.addEventListener('uax-recordatorios', abrirRecordatorios); document.addEventListener('uax-programa', preguntaron); document.addEventListener('uax-leida', yaLlego); if (UAX.enApp) { addEventListener('online', alConectar); addEventListener('offline', () => pintar()); } }
     document.addEventListener('uax-copiar', (e) => copiar(e.detail)); avisarLeida();
     document.addEventListener('visibilitychange', () => { if (document.hidden) return; alDia(); if (hoja === 'recordatorios') UAX.nativo?.({ estadoAvisos: 1 }); if (/^(ajustes|recordatorios)$/.test(hoja)) pedirCuenta(); });
-    if (!vacia) pintar();
+    if (!vacia) pintar(); seguirReabrir();
     anotarSesion(); if (/^(login|vencida)$/.test(modelo.tipo)) pedirCuenta(); ponerseAlDia();
     new MutationObserver((ms) => { if (ms.some((m) => m.target !== host && !host.contains(m.target) && m.attributeName !== 'data-uax-marco' && !(m.target.hasAttribute?.('data-uax-marco')))) { clearTimeout(espera); espera = setTimeout(leerYpintar, 220); } })
       .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'disabled', 'value', 'src'] });
