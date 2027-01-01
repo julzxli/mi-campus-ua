@@ -4,6 +4,11 @@
   if (!raizHtml || raizHtml.tagName !== 'HTML') return;
   if (window.name === 'seccionArbol') { raizHtml.dataset.uax = 'off'; return; } // el menú lo dibuja la página que lo contiene
   const esTope = window === top;
+  // La pantalla principal no muestra un marco hasta que esté dibujado: se le avisa desde el primer instante y en cada cambio.
+  if (!esTope) {
+    const decirEstado = () => { try { frameElement?.dispatchEvent(new CustomEvent('uax-estado', { bubbles: true })); } catch { /* otro sitio */ } };
+    decirEstado(); new MutationObserver(decirEstado).observe(raizHtml, { attributes: true, attributeFilter: ['data-uax'] });
+  }
   // El ancho de celular lo decide la página superior, aunque sea un marco.
   let a = await UAX.leer();
   if (UAX.enApp) a.on = true; // en la app no hay vuelta a la página vieja
@@ -295,13 +300,31 @@
   }
   // El portal deja a la vista el apartado anterior hasta que responde: mientras tanto no se muestra.
   const docDe = (m) => { try { return m?.contentDocument; } catch { return null; } };
+  // Mientras la página llega, el marco es un recuadro blanco. Las que quedan con el diseño del portal cuentan cuando ya tienen algo que mostrar.
+  const marcoListo = (m) => {
+    const d = docDe(m); if (!d) return true; // otro sitio
+    const u = d.documentElement?.dataset.uax; if (u === 'on') return true;
+    return u !== 'espera' && (u || !UAX.enApp) && d.readyState === 'complete' && d.URL !== 'about:blank' && !!d.body && (d.body.tagName === 'FRAMESET' || !!d.body.textContent.trim() || !!d.querySelector('img,embed,object,iframe,canvas'));
+  };
+  let lento = false, mostrado = null; // mostrado: si el marco de la última pintura estaba listo
+  const vigilar = () => { clearTimeout(relojEspera); lento = false; relojEspera = setTimeout(() => { if (dejado) dejado.tarda = true; else if (vista === 'pagina' && !marcoListo(modelo.marco)) lento = true; else return; pintar(); }, 15e3); };
+  function estadoMarco(e) {
+    if (e.target !== modelo?.marco || vista !== 'pagina' || mostrado === null || fuera()) return;
+    const listo = marcoListo(e.target); if (listo === mostrado) return;
+    if (!listo) { ponerCarga(true); vigilar(); } pintar();
+  }
+  // Un marco recién creado puede estrenar su página en la misma ventana vacía, y ahí el sistema no vuelve a correr la app: se corre desde aquí.
+  const revivir = (m) => {
+    const d = docDe(m); if (!UAX.enApp || !d?.documentElement || d.documentElement.dataset.uax || !/^https?:/.test(d.URL)) return;
+    try { m.contentWindow.eval(`(${uaxGuion})()`); } catch { d.documentElement.dataset.uax = 'off'; }
+  };
   const pedir = (i) => {
     if (fuera()) { dejado = null; return; } // se muestra la copia
     const m = modelo.marco; ponerCarga(!!fondo?.actual || cargando);
     if (fondo?.actual) { fondo.luego = i; dejado = { m, d: docDe(m), tarda: false }; return; } // hay una lectura a medias: lo tocado va en cuanto termine
-    dejado = m && rotulos.get(m) !== i.texto ? { m, d: docDe(m), tarda: false } : null; clearTimeout(relojEspera); if (dejado) relojEspera = setTimeout(() => { if (dejado) { dejado.tarda = true; pintar(); } }, 15e3); abrirPestana(i);
+    dejado = m && rotulos.get(m) !== i.texto ? { m, d: docDe(m), tarda: false } : null; vigilar(); abrirPestana(i);
   };
-  const sigueElViejo = () => { if (fondo?.luego || reabre) return true; if (dejado && (modelo.marco !== dejado.m || docDe(dejado.m) !== dejado.d)) { dejado = null; clearTimeout(relojEspera); } return !!dejado; };
+  const sigueElViejo = () => { if (fondo?.luego || reabre) return true; if (dejado && (modelo.marco !== dejado.m || docDe(dejado.m) !== dejado.d)) dejado = null; return !!dejado; };
   const volver = () => {
     sentido = -1; quiereNotas = 0; const x = camino.pop() ?? { vista: 'inicio' }; vista = x.vista; if (vista !== 'pagina') return;
     const i = items().find((k) => k.texto === x.actual); if (!i) { vista = 'inicio'; camino = []; return; }
@@ -574,13 +597,14 @@
     };
     const ir = (v) => () => { sentido = v === 'inicio' ? -1 : 1; quiereNotas = 0; buscado = ''; pasarA(v); pintar(); }, enPagina = (re) => vista === 'pagina' && re(actual), esHor = (t) => /^horario$/.test(plano(t));
     const SITIOS = [['Hoy', 'inicio', ir('inicio'), vista === 'inicio'], irA(/^horario$/) && ['Semana', 'horario', irA(/^horario$/), enPagina(esHor)], (padreNotas() || notasDe()) && ['Notas', 'notas', irNotas, enPagina(deNotas)], ['Todo', 'menu', ir('todo'), vista === 'todo' || enPagina((t) => !esHor(t) && !deNotas(t))]].filter(Boolean);
-    const vieja = vista === 'pagina' && sigueElViejo(), sinLinea = vista === 'pagina' && fuera() && rotulos.get(modelo.marco) !== actual, cop = (vieja || sinLinea) && copias[actual], conMarco = vista === 'pagina' && !vieja && !sinLinea && modelo.marco, fijas = SITIOS.slice(1, -1).some((x) => x[3]);
+    const otra = vista === 'pagina' && sigueElViejo(), sinLinea = vista === 'pagina' && fuera() && rotulos.get(modelo.marco) !== actual, sube = vista === 'pagina' && !otra && !sinLinea && modelo.marco, vieja = otra || !!sube && !marcoListo(sube), cop = (vieja || sinLinea) && copias[actual], conMarco = !vieja && sube, fijas = SITIOS.slice(1, -1).some((x) => x[3]);
     const cab = vista !== 'inicio' && cabecera(vista === 'todo' ? 'Todo' : esHor(actual) ? 'Tu semana' : deNotas(actual) ? 'Tus notas' : actual, vista === 'todo' || fijas ? null : () => { volver(); pintar(); });
-    const medio = h('div', { class: 'fijo medio' }, vista === 'inicio' ? inicio() : vista === 'todo' ? todo() : h('div', { class: 'cuerpo' }, cop && h('p', { class: 'nota-l', role: 'status' }, `${sinLinea ? 'Sin conexión' : 'Buscando lo más reciente'}. Copia guardada ${cuandoFue(cop.cuando)}`), cop && bloques(cop.bs), sinLinea ? !cop && h('div', { class: 'carta' }, h('p', {}, 'No hay conexión y esta página aún no tiene copia. Se guarda la primera vez que la abres con internet.')) : !vieja ? bloques(modelo.bloques) : !dejado?.tarda ? !cop && esqueleto() : h('div', { class: 'carta sec' }, h('p', {}, 'La universidad está tardando en responder.'), h('button', { class: 'btn p', type: 'button', onclick: () => { const i = items().find((x) => x.texto === actual); if (i) { pedir(i); pintar(); } } }, 'Intentar otra vez'))));
+    const medio = h('div', { class: 'fijo medio' }, vista === 'inicio' ? inicio() : vista === 'todo' ? todo() : h('div', { class: 'cuerpo' }, cop && h('p', { class: 'nota-l', role: 'status' }, `${sinLinea ? 'Sin conexión' : 'Buscando lo más reciente'}. Copia guardada ${cuandoFue(cop.cuando)}`), cop && bloques(cop.bs), sinLinea ? !cop && h('div', { class: 'carta' }, h('p', {}, 'No hay conexión y esta página aún no tiene copia. Se guarda la primera vez que la abres con internet.')) : !vieja ? bloques(modelo.bloques) : !(dejado?.tarda || lento) ? !cop && esqueleto() : h('div', { class: 'carta sec' }, h('p', {}, 'La universidad está tardando en responder.'), h('button', { class: 'btn p', type: 'button', onclick: () => { const i = items().find((x) => x.texto === actual); if (i) { pedir(i); pintar(); } } }, 'Intentar otra vez'))));
     const partes = [h('div', { class: 'fijo arriba' + (cab ? '' : ' vacia') + (cargando ? ' carga' : '') }, cab, h('i', { class: 'avance' })), !conMarco && medio,
       ancha ? h('div', { class: 'fijo lado' }, SITIOS.filter((x) => x[0] !== 'Todo' || vista === 'todo').map(([t, i, f, si]) => fila(t, i, f, 'item sitio', { 'aria-current': si ? 'page' : null })), h('hr'), listaMenu(), h('hr'), fila('Mapa de la Sede Norte', 'edificio', abrirMapa), UAX.enApp && fila('Recordatorios', 'campana', abrirRecordatorios), fila('Apariencia', 'paleta', abrirHoja('ajustes')), modelo.salir && fila('Cerrar sesión', 'salir', cerrarSesion))
         : h('div', { class: 'fijo abajo' }, h('nav', { class: 'nav', 'aria-label': 'Principal' }, SITIOS.map(([t, i, f, si]) => h('button', { type: 'button', 'aria-current': si ? 'page' : null, onclick: f }, h('i', { class: 'pil' }), icono(i), h('span', {}, t)))))];
-    return { hijos: partes, conMarco, medio, fija: true };
+    mostrado = sube ? !!conMarco : null;
+    return { hijos: partes, conMarco, sube, medio, fija: true };
   }
   function pLogin() {
     const f = modelo.form;
@@ -694,15 +718,17 @@
       const arr = p.medio.isConnected && vista === 'inicio' ? 0 : app.querySelector('.arriba').offsetHeight, ab = app.querySelector('.abajo')?.offsetHeight ?? 0, lado = app.querySelector('.lado'), izq = lado ? 280 + (parseFloat(host.style.getPropertyValue('--si')) || 0) : 0;
       if (lado) { lado.style.cssText = `top:0;bottom:0;left:0;width:${izq}px`; app.querySelector('.arriba').style.left = izq + 'px'; }
       p.medio.style.top = arr + 'px'; p.medio.style.left = izq + 'px'; p.medio.style.setProperty('--ab', ab + 'px'); // el contenido pasa por debajo de la barra
-      if (p.conMarco) levantar(modelo.marco, arr, izq, innerWidth - izq, innerHeight - arr - ab); else soltarMarco();
+      if (p.sube) levantar(modelo.marco, !!p.conMarco, arr, izq, innerWidth - izq, innerHeight - arr - ab); else soltarMarco();
     } else soltarMarco();
     const [s1, s2] = nueva ? pos.get(clave) ?? [0, 0] : [sc, sm]; // cada pantalla recuerda por dónde ibas
     app.scrollTop = s1; const m = app.querySelector('.medio'); if (m) m.scrollTop = s2; const j = app.querySelector('.hoja'); if (j) j.scrollTop = otra ? 0 : sh; // un panel nuevo empieza arriba
     if (foco >= 0) lienzo.querySelectorAll('input,select,textarea,button')[foco]?.focus({ preventScroll: true });
   }
   function soltarMarco() { document.querySelectorAll('[data-uax-marco]').forEach((f) => f.removeAttribute('data-uax-marco')); }
-  function levantar(f, t, l, w, al) {
-    if (!f.hasAttribute('data-uax-marco')) { soltarMarco(); f.setAttribute('data-uax-marco', ''); if (!calma.matches) f.animate([{ opacity: 0, transform: `translateX(${sentido * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: CURVA }); }
+  // El que aún no está listo toma ya su lugar, debajo de la app, para que la página se dibuje con su tamaño final.
+  function levantar(f, listo, t, l, w, al) {
+    const v = listo ? '' : 'espera';
+    if (f.getAttribute('data-uax-marco') !== v) { soltarMarco(); f.setAttribute('data-uax-marco', v); if (listo && !calma.matches) f.animate([{ opacity: 0, transform: `translateX(${sentido * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: CURVA }); }
     f.dataset.uaxTitulo = actual; rotulos.set(f, actual);
     for (const [k, v] of Object.entries({ t, l, w, h: al })) f.style.setProperty('--uax-' + k, v + 'px');
   }
@@ -756,7 +782,7 @@
     }
     firma = huella(modelo); if (modelo.nombre) sessionStorage.setItem(recuerdo, modelo.nombre);
     document.body.append(host); mirarMenu(); pasarPrograma(); anotar(); sincronizar();
-    if (principal) { document.addEventListener('uax-aviso', avisoPortal); retomar(); document.addEventListener('uax-recordatorios', abrirRecordatorios); document.addEventListener('uax-programa', preguntaron); document.addEventListener('uax-leida', yaLlego); if (UAX.enApp) { addEventListener('online', alConectar); addEventListener('offline', () => pintar()); } }
+    if (principal) { document.addEventListener('uax-aviso', avisoPortal); document.addEventListener('uax-estado', estadoMarco); retomar(); document.addEventListener('uax-recordatorios', abrirRecordatorios); document.addEventListener('uax-programa', preguntaron); document.addEventListener('uax-leida', yaLlego); if (UAX.enApp) { addEventListener('online', alConectar); addEventListener('offline', () => pintar()); } }
     document.addEventListener('uax-copiar', (e) => copiar(e.detail)); avisarLeida();
     document.addEventListener('visibilitychange', () => { if (document.hidden) return; alDia(); if (hoja === 'recordatorios') UAX.nativo?.({ estadoAvisos: 1 }); if (/^(ajustes|recordatorios)$/.test(hoja)) pedirCuenta(); });
     if (!vacia) pintar(); seguirReabrir();
@@ -766,7 +792,7 @@
   } catch (e) { console.error('[Mi Campus UA]', e); raizHtml.dataset.uax = 'off'; host.remove(); return; }
 
   addEventListener('resize', () => { if (!sombra.activeElement?.matches('input,textarea')) pintar(); });
-  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME' && !docDe(e.target)?.documentElement?.dataset.uaxPaso) { if (e.target.hasAttribute('data-uax-marco')) ponerCarga(false); llegoMarco(e.target); const m = e.target; setTimeout(() => { if (vista === 'pagina' && modelo.marco === m && rotulos.get(m) === actual && !sigueElViejo()) copiarDe(m, actual); }, 900); } if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
+  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME') revivir(e.target); if (e.target.tagName === 'IFRAME' && !docDe(e.target)?.documentElement?.dataset.uaxPaso) { if (e.target.hasAttribute('data-uax-marco')) ponerCarga(false); llegoMarco(e.target); const m = e.target; setTimeout(() => { if (vista === 'pagina' && modelo.marco === m && rotulos.get(m) === actual && !sigueElViejo()) copiarDe(m, actual); }, 900); } if (e.target.tagName === 'IFRAME') estadoMarco(e); if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
   document.addEventListener('uax-carga', () => ponerCarga(true));
   if (!principal) addEventListener('beforeunload', () => { try { frameElement.dispatchEvent(new CustomEvent('uax-carga', { bubbles: true })); } catch { /* otro sitio */ } });
   UAX.api.storage.onChanged.addListener(async (ch) => {
