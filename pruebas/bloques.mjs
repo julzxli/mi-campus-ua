@@ -18,4 +18,15 @@ for (const w of [280, 390, 1100]) {
     ['notas', /Promedio ponderado 3\.7 8 créditos en 3 materias Tu mejor nota 4\.6 Ética Por debajo de 3\.0 1 materia/], ['notas-abiertas', /1 de 4 en verde 2 materias necesitan que las mires, 1 sin notas todavía .*Necesitas 0\.8 en lo que queda\..*Ni con 5\.0 .*Todavía no te han subido notas/, 'Semáforo'], ['matricula', /^(?!.*En esta lista)/]];
   for (const [pag, re, toca] of casos) { const t = await ver(pag, w, toca); ok(`${pag} a ${w}: dice lo que hay que saber`, re.test(t), t); }
 }
+// Hoy entra completo, sin desplazarse, en los nueve temas
+await p.evaluateOnNewDocument("globalThis.UAXNativo={postMessage(){}};for(const k of ['uax-pasa','uax-dia'])try{sessionStorage.setItem(k,1)}catch{}");
+for (const tema of ['ua', 'rosa', 'osito', 'noche', 'caribe', 'lavanda', 'tablero', 'gatito', 'emo']) {
+  const sobra = [];
+  for (const [w, h] of [[320, 568], [360, 640], [390, 800], [740, 360], [1024, 768]]) {
+    await p.setViewport({ width: w, height: h, isMobile: true, hasTouch: true }); await p.evaluate((x) => localStorage.setItem('mi-campus:tema', JSON.stringify(x)), tema); await p.goto(B + 'academico.html'); await new Promise((r) => setTimeout(r, 450));
+    if (h > w) { await p.evaluate(`uaxBordes([${30 / w},0,${20 / w},0])`); await new Promise((r) => setTimeout(r, 100)); }
+    const r = await p.evaluate(`(()=>{const m=${S}.querySelector(".vistazo");return [m?.scrollHeight??9999,m?.clientHeight??0,m?.querySelectorAll(".cuerpo>*").length]})()`); if (r[0] > r[1] + 1 || r[2] < 2) sobra.push([w, h, ...r]);
+  }
+  ok(`Hoy en ${tema}: se ve todo sin desplazarse`, !sobra.length, JSON.stringify(sobra));
+}
 await nav.close(); srv.close(); console.log(mal ? mal + ' FALLAS' : 'TODO BIEN'); process.exit(mal ? 1 : 0);
