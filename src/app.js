@@ -128,6 +128,24 @@
   const flecha = () => h('span', { class: 'ch', 'aria-hidden': 'true' }, icono('atras'));
 
   // ---------- Bloques ----------
+  // Lo que hay que saber de la pantalla, arriba y en grande; debajo, los datos que lo acompañan.
+  const saber = (rot, t, sub, hs = []) => [h('div', { class: 'carta saber' }, h('span', {}, rot), h('b', { class: t.length > 12 ? 'frase' : '' }, t), sub && h('p', {}, sub)), hs.length > 0 && h('div', { class: 'hechos' }, hs.map(([r, v, x, mal]) => h('div', { class: 'carta hecho' }, h('span', { class: 'rot' }, r), h('b', { class: mal ? 'baja' : '' }, v), x && h('small', {}, x))))];
+  const cuantas = (n, una, varias) => `${n} ${n === 1 ? una : varias}`;
+  function sobreHorario(b) {
+    const cs = UAX.leerHorario(b); if (!cs.length) return null;
+    const q = UAX.queSigue(cs), f = new Date(), iso = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`, hoy = cs.filter((c) => c.dia === (f.getDay() + 6) % 7 + 1 && (!c.desde || c.desde <= iso) && (!c.hasta || iso <= c.hasta)).length, n = new Set(cs.map((c) => plano(c.materia))).size;
+    return saber(q.titulo ? 'Lo que sigue' : 'Esta semana', q.titulo || 'No tienes clases', q.sub, [['Hoy', hoy ? String(hoy) : 'Libre', hoy > 0 && (hoy === 1 ? 'clase' : 'clases')], ['Semestre', String(n), n === 1 ? 'materia' : 'materias'], ['Semana', String(Math.round(cs.reduce((s, c) => s + c.fin - c.ini, 0) / 60)), 'horas']]);
+  }
+  function sobreTabla(b) { // recibos y listas de materias
+    const col = (re) => b.cab.findIndex((c) => re.test(plano(c.texto))), debe = UAX.leerPagos(b);
+    if (debe != null) {
+      const e = col(/^estado/), p = b.filas.filter((f) => /^(pendiente|vencid|sin pagar|en mora|debe)/.test(plano(tx(f.celdas[e])))).length, ya = b.filas.filter((f) => /^pagad/.test(plano(tx(f.celdas[e])))).length;
+      return saber('Por pagar', debe ? dinero(String(debe)) : 'Nada', [p ? cuantas(p, 'recibo pendiente', 'recibos pendientes') : 'No tienes recibos pendientes', ya && cuantas(ya, 'pagado', 'pagados')].filter(Boolean).join(' y '));
+    }
+    const m = col(/^(materia|asignatura)/), c = col(/^(creditos?|cred\b|cr\b)/); if (m < 0 || b.filas.length < 2 || b.filas.some((f) => f.celdas.flat().some((p) => p.c !== 'texto'))) return null;
+    const vistas = new Map(b.filas.map((f) => [plano(tx(f.celdas[m])), c < 0 ? NaN : parseFloat(tx(f.celdas[c]).replace(',', '.'))])), cre = [...vistas.values()].reduce((s, x) => s + x, 0);
+    return saber('En esta lista', cuantas(vistas.size, 'materia', 'materias'), cre > 0 && `Suman ${cuantas(cre, 'crédito', 'créditos')}`);
+  }
   const { DIAS } = UAX;
   function horario(b) {
     const cols = b.cab.map((c, i) => [DIAS.indexOf(plano(c.texto)), i, c.texto]).filter((c) => c[0] >= 0);
@@ -161,29 +179,32 @@
       clases[d].length ? h('div', { class: 'agenda' + (giro ? ' gira-dia' : ''), style: `--s:${giro}` }, clases[d].flatMap((k, i, l) => [h('div', { class: 'clase' }, hr(k) || h('span'), h('div', { class: 'cl' }, h('b', {}, k.mat), det(k), k.extra.map((p) => control(p)))), libre(k, l[i + 1])])) : h('p', { class: 'nota-l' }, 'No tienes clases este día.'));
   }
   function datos(b, n) { // n: las notas ya leídas, si la tabla es de notas
-    if (UAX.esHorario(b)) return [horario(b), UAX.enApp && h('button', { type: 'button', class: 'btn', onclick: pedirRecordatorios }, icono('campana'), 'Recordarme mis clases')];
+    if (UAX.esHorario(b)) return [sobreHorario(b), horario(b), UAX.enApp && h('button', { type: 'button', class: 'btn', onclick: pedirRecordatorios }, icono('campana'), 'Recordarme mis clases')];
     if (!b.filas.length) return h('div', { class: 'carta' }, h('p', { class: 'nota-l' }, 'No hay información para mostrar aquí.'));
-    if (b.filas.length === 1 && !n) return h('div', { class: 'carta kv' }, b.cab.map((c, i) => (c.texto || b.filas[0].celdas[i].length) ? h('div', {}, h('span', { class: 'rot' }, c.texto), b.filas[0].celdas[i].length ? h('b', {}, valor(b.filas[0].celdas[i], c.texto)) : h('span', {}, '–')) : null));
+    if (b.filas.length === 1 && !n) return h('div', { class: 'carta kv' }, b.cab.map((c, i) => (c.texto || b.filas[0].celdas[i].length) ? h('div', { class: soloTexto(b.filas[0].celdas[i]) || !b.filas[0].celdas[i].length ? 'dato' : '' }, h('span', { class: 'rot' }, c.texto), b.filas[0].celdas[i].length ? h('b', {}, valor(b.filas[0].celdas[i], c.texto)) : h('span', {}, '–')) : null));
+    const arriba = !n && sobreTabla(b);
     if (ancha && !n) {
       let g = '';
-      return h('div', { class: 'carta tabla' }, h('table', {}, h('thead', {}, h('tr', {}, b.cab.map((c) => h('th', { scope: 'col' }, c.texto)))),
-        h('tbody', {}, b.filas.flatMap((f) => { const t = f.grupo !== g && f.grupo ? h('tr', { class: 'g' }, h('td', { colSpan: b.cab.length }, f.grupo)) : null; g = f.grupo; return [t, h('tr', {}, f.celdas.map((c, i) => h('td', {}, valor(c, b.cab[i].texto))), )]; }))));
+      return [arriba, h('div', { class: 'carta tabla' }, h('table', {}, h('thead', {}, h('tr', {}, b.cab.map((c) => h('th', { scope: 'col' }, c.texto)))),
+        h('tbody', {}, b.filas.flatMap((f) => { const t = f.grupo !== g && f.grupo ? h('tr', { class: 'g' }, h('td', { colSpan: b.cab.length }, f.grupo)) : null; g = f.grupo; return [t, h('tr', {}, f.celdas.map((c, i) => h('td', {}, valor(c, b.cab[i].texto))), )]; }))))];
     }
     // Celular: una tarjeta por fila; encabeza la columna que mejor la identifica.
     let kt = b.cab.findIndex((c) => /^(materia|asignatura|nombre|programa|requisito|concepto|descripcion)/.test(plano(c.texto)));
     if (kt < 0) kt = b.cab.findIndex((c, i) => c.texto && tx(b.filas[0].celdas[i]));
-    return h('div', { class: 'filas' }, b.filas.map((f) => {
+    const tarjeta = (f) => {
       const sel = f.celdas.flat().find((p) => p.c === 'marca');
       const notas = f.celdas.map((c, i) => [i, tx(c)]).filter(([i, t]) => i !== kt && soloTexto(f.celdas[i]) && UAX.esNota(b.cab[i].texto) && /^[0-5]([.,]\d+)?$/.test(t));
       const de = notas.find(([i]) => /^(definitiva|def\b|nota final|nota definitiva|promedio)/.test(plano(b.cab[i].texto))), cortes = notas.filter((n) => n !== de), todas = n ? b.cab.map((c, i) => i).filter((i) => i !== kt && i !== de?.[0] && UAX.esNota(b.cab[i].texto) && !/^(definitiva|def\b|nota final|nota definitiva|promedio)/.test(plano(b.cab[i].texto)) && (soloTexto(f.celdas[i]) || !f.celdas[i].length)) : [];
       const con = (re) => f.celdas.findIndex((c, i) => i !== kt && soloTexto(c) && re.test(plano(b.cab[i].texto)));
       const est = con(/^estado/), tot = con(/^(total|valor|saldo)/), usadas = new Set([...notas.map((n) => n[0]), est, tot]);
-      const meta = notas.length ? f.celdas.map((c, i) => i).filter((i) => i !== kt && !usadas.has(i) && soloTexto(f.celdas[i]) && b.cab[i].texto && tx(f.celdas[i]).length < 14) : []; meta.forEach((i) => usadas.add(i)); todas.forEach((i) => usadas.add(i));
+      const meta = notas.length || n ? f.celdas.map((c, i) => i).filter((i) => i !== kt && !usadas.has(i) && soloTexto(f.celdas[i]) && b.cab[i].texto && tx(f.celdas[i]).length < 14) : []; meta.forEach((i) => usadas.add(i)); todas.forEach((i) => usadas.add(i));
       const pie = f.celdas.map((c, i) => (i !== kt && c.length && c.every((p) => p.c === 'boton') ? i : -1)).filter((i) => i >= 0); pie.forEach((i) => usadas.add(i));
       const mia = n?.materias.find((m) => m.fila === b.filas.indexOf(f)), va = mia && UAX.calcular(mia, n.cortes).vas, num = de ? de[1] : va != null ? va.toFixed(1) : '', v = parseFloat(num.replace(',', '.')), baja = (t) => (parseFloat(t.replace(',', '.')) < 3 ? 'baja' : '');
-      return h('div', { class: 'fila' + (n ? ' mat' : '') }, f.grupo && h('span', { class: 'rot' }, n ? UAX.titulo(f.grupo) : f.grupo),
+      // Los datos cortos van cada uno en su bloque; lo que se elige o se escribe queda a lo ancho.
+      const cortos = f.celdas.map((c, i) => i).filter((i) => i !== kt && !usadas.has(i) && b.cab[i].texto && f.celdas[i].length && soloTexto(f.celdas[i]) && tx(f.celdas[i]).length < 60 && !(UAX.esNota(b.cab[i].texto) && /^[0-5]([.,]\d+)?$/.test(tx(f.celdas[i])))); cortos.forEach((i) => usadas.add(i));
+      return h('div', { class: 'fila' + (n ? ' mat' : '') }, n && f.grupo && h('span', { class: 'rot' }, UAX.titulo(f.grupo)),
         h('div', { class: 'enc' }, sel && control(sel, tx(f.celdas[kt] ?? [])),
-          h('div', { class: 'cabt' }, h('span', { class: 'cabz' }, kt < 0 ? '' : n ? UAX.titulo(tx(f.celdas[kt])) : tx(f.celdas[kt])), meta.length > 0 && h('div', { class: 'det' }, meta.map((i) => h('span', {}, b.cab[i].texto + ' ' + tx(f.celdas[i]))))),
+          h('div', { class: 'cabt' }, h('span', { class: 'cabz' }, kt < 0 ? '' : n || /^(materia|asignatura)/.test(plano(b.cab[kt].texto)) ? UAX.titulo(tx(f.celdas[kt])) : tx(f.celdas[kt])), meta.length > 0 && h('div', { class: 'det' }, meta.map((i) => h('span', {}, b.cab[i].texto + ' ' + tx(f.celdas[i]))))),
           n && num && h('div', { class: 'def ' + baja(num) }, h('b', {}, num), !de && h('span', {}, 'hasta hoy')),
           !n && de && h('div', { class: 'def' + (parseFloat(de[1].replace(',', '.')) < 3 ? ' baja' : '') }, h('b', {}, de[1]), h('span', {}, b.cab[de[0]].texto)),
           est >= 0 && estado(tx(f.celdas[est]))),
@@ -191,12 +212,16 @@
         todas.length > 0 && h('div', { class: 'cortes' }, todas.map((i) => { const t = tx(f.celdas[i]), [, p] = b.cab[i].texto.match(/(\d{1,3}\s*%)/) ?? []; return h('div', {}, h('span', {}, b.cab[i].texto.replace(/\s*\(?\d{1,3}\s*%\)?/, '') + (p ? ` · ${p}` : '')), h('b', { class: t ? baja(t) : 'sin' }, t || '–')); })),
         tot >= 0 && h('div', { class: 'monto' }, h('b', {}, dinero(tx(f.celdas[tot]))), h('span', { class: 'rot' }, b.cab[tot].texto)),
         !n && cortes.length > 0 && h('div', { class: 'cortes' }, cortes.map(([i, t]) => h('div', {}, h('span', {}, b.cab[i].texto), h('b', { class: parseFloat(t.replace(',', '.')) < 3 ? 'baja' : '' }, t)))),
+        cortos.length > 0 && h('div', { class: 'kv' }, cortos.map((i) => h('div', { class: 'dato' }, h('span', { class: 'rot' }, b.cab[i].texto), h('b', {}, valor(f.celdas[i], b.cab[i].texto))))),
         f.celdas.map((c, i) => {
           if (usadas.has(i)) return null;
           const ps = c.filter((p) => p !== sel && !(i === kt && p.c === 'texto')); if (!ps.length) return null;
           return b.cab[i].texto ? h('div', { class: 'par' + (ps.some((p) => ['campo', 'lista', 'area'].includes(p.c)) ? ' ctl' : '') }, h('span', { class: 'rot' }, b.cab[i].texto), valor(ps, b.cab[i].texto)) : grupo(ps);
         }), pie.length > 0 && h('div', { class: 'ps' }, pie.flatMap((i) => f.celdas[i]).map((p) => control(p))), f.tr && h('button', { type: 'button', class: 'btn', onclick: () => pulsar(f.tr) }, 'Abrir'));
-    }));
+    };
+    if (n || !b.filas.some((f) => f.grupo)) return [arriba, h('div', { class: 'filas' }, b.filas.map(tarjeta))];
+    const gs = []; for (const f of b.filas) { if (!gs.length || gs.at(-1).t !== f.grupo) gs.push({ t: f.grupo, l: [] }); gs.at(-1).l.push(f); }
+    return [arriba, gs.map((g) => h('section', { class: 'sec' }, g.t && h('h3', {}, UAX.titulo(g.t)), h('div', { class: 'filas' }, g.l.map(tarjeta))))];
   }
   // Las notas en dos vistas: cómo vas en cada materia y un semáforo con lo que falta. Debajo, el Excel.
   let excel = ''; // '', 'listo' o 'error'
@@ -209,9 +234,13 @@
     };
     const pesos = d.cortes.every((c) => c.peso) && d.cortes.map((c) => `${c.nombre} ${Math.round(c.peso * 100)} %`).join(', ');
     const materias = `${con.length} ${con.length === 1 ? 'materia' : 'materias'}`, elegir = (v) => () => { panelNotas = v; pintar(); };
-    const vista1 = () => [prom != null && h('div', { class: 'prom' }, h('b', {}, prom.toFixed(1)), h('div', {}, h('b', {}, cre ? 'Promedio ponderado' : 'Promedio'), h('span', { class: 'rot' }, cre ? `${cre} créditos en ${materias}` : 'De ' + materias))), datos(b, d), h('p', { class: 'nota-l' }, 'La raya marca el 3.0.')];
-    const vista2 = () => h('div', { class: 'carta sec' }, h('div', {}, d.materias.map((m) => { const r = UAX.calcular(m, d.cortes); return h('div', { class: 'falta' }, h('span', {}, UAX.titulo(m.materia)), r.falta > 0 && r.falta <= 5 && h('b', {}, r.falta.toFixed(1)), h('span', { class: 'est' + (TONO[r.estado] ?? ' av') }, r.estado)); })),
-      h('p', { class: 'nota-l' }, pesos ? `El número es la nota mínima que necesitas en lo que queda para terminar con 3.0. Es un estimado: ${pesos}.` : d.materias.every((m) => m.definitiva) ? 'Se calculó con la definitiva que ya aparece en tus notas.' : 'No sabemos cuánto vale cada nota. Descarga el Excel y escribe los pesos en la segunda hoja.'));
+    const vas = d.materias.map((m) => ({ m: UAX.titulo(m.materia), ...UAX.calcular(m, d.cortes) })), mejor = vas.filter((x) => x.vas != null).sort((x, y) => y.vas - x.vas)[0], bajas = vas.filter((x) => x.vas != null && x.vas < UAX.META).length;
+    const vista1 = () => [prom != null && saber(cre ? 'Promedio ponderado' : 'Promedio', prom.toFixed(1), cre ? `${cuantas(cre, 'crédito', 'créditos')} en ${materias}` : 'De ' + materias, [['Tu mejor nota', mejor.vas.toFixed(1), mejor.m], ['Por debajo de 3.0', bajas ? String(bajas) : 'Ninguna', bajas && (bajas === 1 ? 'materia' : 'materias'), bajas > 0]]), datos(b, d), h('p', { class: 'nota-l' }, 'La raya marca el 3.0.')];
+    const bien = vas.filter((r) => TONO[r.estado]).length, nuevas = vas.filter((r) => r.estado === 'Sin notas').length, ojo = vas.length - bien - nuevas, explica = (r) => (r.falta > 5 ? 'Ni con 5.0 en lo que queda llegas a 3.0.' : r.falta > 0 ? ['Necesitas ', h('b', {}, r.falta.toFixed(1)), ' en lo que queda.'] : r.falta === 0 ? 'Ya tienes asegurado el 3.0.'
+      : r.estado === 'Sin notas' ? 'Todavía no te han subido notas.' : r.estado === 'Faltan pesos' ? 'Falta saber cuánto vale cada nota.' : r.estado === 'Revisar' ? 'Hay una nota que no se pudo leer.' : r.vas < UAX.META ? ['Terminaste con ', h('b', { class: 'baja' }, r.vas.toFixed(1)), `. Te faltó ${(UAX.META - r.vas).toFixed(1)} para pasar.`] : ['Terminaste con ', h('b', {}, r.vas.toFixed(1)), '.']);
+    const vista2 = () => [saber('Tu semestre', bien === vas.length ? 'Todo en verde' : bien ? `${bien} de ${vas.length} en verde` : 'Nada en verde', [ojo && (ojo === 1 ? '1 materia necesita que la mires' : `${ojo} materias necesitan que las mires`), nuevas && `${nuevas} sin notas todavía`].filter(Boolean).join(', ')),
+      h('div', { class: 'filas' }, vas.map((r) => h('div', { class: 'fila falta' }, h('div', { class: 'enc' }, h('span', { class: 'cabt cabz' }, r.m), h('span', { class: 'est' + (TONO[r.estado] ?? ' av') }, r.estado)), h('p', {}, explica(r))))),
+      h('p', { class: 'nota-l' }, pesos ? `Lo que falta se calcula para terminar con 3.0. Es un estimado: ${pesos}.` : d.materias.every((m) => m.definitiva) ? 'Se calculó con la definitiva que ya aparece en tus notas.' : 'No sabemos cuánto vale cada nota. Descarga el Excel y escribe los pesos en la segunda hoja.')];
     return h('section', { class: 'sec notas' }, h('div', { class: 'seg', role: 'group', 'aria-label': 'Vista de notas' }, [['notas', 'Este semestre'], ['semaforo', 'Semáforo']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(panelNotas === v), onclick: elegir(v) }, t))), panelNotas === 'semaforo' ? vista2() : vista1(),
       h('div', { class: 'ps' }, h('button', { type: 'button', class: 'btn', onclick: descargar }, icono('descargar'), excel === 'listo' ? 'Descargar otra vez' : 'Descargar en Excel'), excel === 'listo' && [h('button', { type: 'button', class: 'btn p', onclick: () => UAX.nativo({ abrirArchivo: 1 }) }, 'Abrir'), h('button', { type: 'button', class: 'btn', onclick: () => UAX.nativo({ compartirArchivo: 1 }) }, 'Compartir')]),
       excel && h('p', { class: excel === 'error' ? 'error' : 'nota-l', role: 'status' }, excel === 'error' ? 'No se pudo guardar el Excel. Revisa si tienes espacio libre.' : 'Quedó en Descargas. Lleva tus notas, así que mira bien con quién lo compartes.'));
@@ -221,7 +250,8 @@
     if (b.t === 'titulo') return h('h2', {}, b.texto);
     if (b.t === 'subtitulo') return h('h3', {}, b.texto);
     if (b.t === 'datos') return datos(b);
-    if (b.t === 'pares') return h('div', { class: 'carta kv' }, b.pares.map((p) => h('div', {}, p.rot && h('span', { class: 'rot' }, p.rot), p.ps.length ? grupo(p.ps, p.rot) : '–')));
+    if (b.t === 'pares') return h('div', { class: 'carta kv' }, b.pares.map((p) => h('div', { class: soloTexto(p.ps) || !p.ps.length ? 'dato' : '' }, p.rot && h('span', { class: 'rot' }, p.rot), p.ps.length ? grupo(p.ps, p.rot) : '–')));
+    if (soloTexto(b.ps)) return h('div', { class: 'carta avisa' }, h('i', { class: 'cuadro' }, icono('info')), grupo(b.ps));
     return b.ps.every((p) => p.c === 'boton') ? grupo(b.ps) : h('div', { class: 'carta' }, grupo(b.ps));
   }
   // El título de la página ya está en la barra: no se repite.
@@ -565,8 +595,9 @@
     };
     const todo = () => {
       const cs = carpetas(), de = cs.flatMap((c) => c.l), ult = ultimas().map((t) => items().find((i) => i.texto === t)).filter(Boolean).map(opcion);
+      const pr = dato('uax-prom') ?? guardada('prom')?.prom, de2 = dato('uax-debe') ?? guardada('debe')?.debe, sabe = { Materias: pr && `Promedio ${pr}`, 'Pagos y papeles': de2 && (de2 === '0' ? 'Nada por pagar' : `Debes ${dinero(de2)}`) };
       const nada = h('p', { class: 'nota-l', role: 'status', hidden: true }, 'No hay ninguna opción con ese nombre.'), hallado = h('div', { class: 'lista', hidden: true });
-      const quietas = [h('div', { class: 'carpetas' }, cs.map((c) => h('button', { class: 'carta carpeta', type: 'button', onclick: () => { abierto = c.t; hoja = 'carpeta'; pintar(); } }, h('span', { class: 'tapa' }, h('i', { class: 'cuadro' }, icono(c.i)), h('b', { class: 'cuantas', 'aria-label': `${c.l.length} opciones` }, c.l.length)), h('b', {}, c.t), h('small', {}, c.l.slice(0, 3).map((o) => o.t).join(', '))))),
+      const quietas = [h('div', { class: 'carpetas' }, cs.map((c) => h('button', { class: 'carta carpeta', type: 'button', onclick: () => { abierto = c.t; hoja = 'carpeta'; pintar(); } }, h('span', { class: 'tapa' }, h('i', { class: 'cuadro' }, icono(c.i)), h('b', { class: 'cuantas', 'aria-label': `${c.l.length} opciones` }, c.l.length)), h('b', {}, c.t), sabe[c.t] && h('span', { class: 'clave' }, sabe[c.t]), h('small', {}, c.l.slice(0, 3).map((o) => o.t).join(', '))))),
         ult.length > 0 && h('section', { class: 'sec' }, h('h2', {}, 'Lo último que abriste'), h('div', { class: 'lista' }, ult.map(renglon))), modelo.salir && h('button', { class: 'btn q x', type: 'button', onclick: cerrarSesion }, icono('salir'), 'Cerrar sesión')].filter(Boolean);
       const filtrar = () => { const q = plano(buscado).trim(), l = q ? de.filter((o) => plano(o.t + ' ' + (o.extra ?? '')).includes(q)) : []; hallado.replaceChildren(...l.map(renglon)); hallado.hidden = !l.length; nada.hidden = !q || !!l.length; quietas.forEach((x) => { x.hidden = !!q; }); };
       const cuerpo = h('div', { class: 'cuerpo todas' }, h('label', { class: 'busca' }, icono('buscar'), h('input', { type: 'search', value: buscado, placeholder: 'Buscar una opción', 'aria-label': 'Buscar una opción', enterKeyHint: 'search', oninput: (e) => { buscado = e.target.value; filtrar(); } })), hallado, nada, quietas);
