@@ -46,7 +46,7 @@ let mal = 0; const dormir = (t) => new Promise((r) => setTimeout(r, t));
   const w = await hija; await dormir(200); if (!w.isClosed()) { await w.evaluateOnNewDocument('globalThis.__uaxPrueba=1;' + guion).catch(() => {}); await w.reload().catch(() => {}); } await dormir(1500);
   const cerro = [w.isClosed(), await p.title()]; if (!cerro[0] || cerro[1] !== 'CERRO') { mal++; console.log('MAL aviso de sesión', cerro); } else console.log('OK aviso de sesión se cierra solo');
   await p.evaluate(() => sessionStorage.setItem('uax-nombre', 'LUISA MARIA PEREZ GOMEZ')); await p.goto(B + 'relleno.html'); await dormir(700);
-  const re = await p.evaluate(() => document.querySelector('uax-app').shadowRoot.querySelector('.cuerpo').innerText); if (/LUISA|1000000001|Pamplona/.test(re) || !/INGENIERIA/.test(re) || !/matrícula académica/.test(re)) { mal++; console.log('MAL relleno', re); } else console.log('OK sin relleno');
+  const re = await p.evaluate(() => document.querySelector('uax-app').shadowRoot.querySelector('.cuerpo').innerText); if (/LUISA|1000000001|Pamplona/.test(re) || !/INGENIERIA/.test(re) || !/Tu matrícula académica no está activa/.test(re)) { mal++; console.log('MAL relleno', re); } else console.log('OK sin relleno');
   await p.close();
 }
 await Promise.all([0, 1, 2, 3].map(async (k) => { for (const [i, [w, h, d, l]] of CASOS.entries()) { if (i % 4 !== k) continue;
