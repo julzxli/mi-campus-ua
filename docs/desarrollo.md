@@ -40,6 +40,7 @@ node pruebas/probar.mjs <carpeta> app       # el código de la app con las misma
 node pruebas/probar.mjs <carpeta> app-real  # llega hasta el login real, sin entrar
 node pruebas/avisos.mjs <carpeta>           # Excel y recordatorios, con un Android simulado
 node pruebas/atras.mjs <carpeta>            # botón atrás, también con el portal lento
+node pruebas/pestanas.mjs <carpeta>         # límite de pestañas del portal y páginas que llegan tarde
 node pruebas/mapa.mjs <carpeta>             # mapa y ubicación, con un Android simulado
 node pruebas/cuenta.mjs <carpeta>           # recordar la cuenta, con un Android simulado
 node pruebas/aldia.mjs <carpeta>            # pasa sola a Académico y lee horario, notas y pagos
@@ -50,7 +51,7 @@ node pruebas/calculos.mjs                   # cálculo de notas y armado del Exc
 node pruebas/tamanos.mjs <carpeta>          # 16 pantallas, del celular pequeño a la tableta
 ```
 
-Antes de `app`, `app-real`, `avisos.mjs`, `atras.mjs`, `mapa.mjs`, `cuenta.mjs`, `aldia.mjs`, `programa.mjs`, `copia.mjs`, `bordes.mjs` y `tamanos.mjs` hay que correr `python android/preparar.py`.
+Antes de `app`, `app-real`, `avisos.mjs`, `atras.mjs`, `pestanas.mjs`, `mapa.mjs`, `cuenta.mjs`, `aldia.mjs`, `programa.mjs`, `copia.mjs`, `bordes.mjs` y `tamanos.mjs` hay que correr `python android/preparar.py`.
 
 ### La sesión al cerrar la app
 
