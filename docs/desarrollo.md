@@ -41,6 +41,7 @@ node pruebas/probar.mjs <carpeta> app-real  # llega hasta el login real, sin ent
 node pruebas/avisos.mjs <carpeta>           # Excel y recordatorios, con un Android simulado
 node pruebas/atras.mjs <carpeta>            # botón atrás, también con el portal lento
 node pruebas/pestanas.mjs <carpeta>         # límite de pestañas del portal y páginas que llegan tarde
+node pruebas/destellos.mjs <carpeta> app    # graba la carga con la red lenta y busca destellos blancos; también con «extension»
 node pruebas/mapa.mjs <carpeta>             # mapa y ubicación, con un Android simulado
 node pruebas/cuenta.mjs <carpeta>           # recordar la cuenta, con un Android simulado
 node pruebas/aldia.mjs <carpeta>            # pasa sola a Académico y lee horario, notas y pagos

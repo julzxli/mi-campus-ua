@@ -4,6 +4,10 @@
   if (!raizHtml || raizHtml.tagName !== 'HTML') return;
   if (window.name === 'seccionArbol') { raizHtml.dataset.uax = 'off'; return; } // el menú lo dibuja la página que lo contiene
   const esTope = window === top;
+  // El color del tema se pone antes del primer cuadro: los ajustes llegan después, así que el último tema queda anotado en la página.
+  const fondear = (x) => { const c = UAX.colores(x); raizHtml.style.setProperty('--uax-fondo', c.fondo); raizHtml.style.setProperty('--uax-marca', c.marca); };
+  let ropaAntes = {}; try { ropaAntes = JSON.parse(localStorage.getItem('uax-ropa')) ?? {}; } catch { /* sin permiso */ }
+  fondear({ ...UAX.INICIAL, ...ropaAntes });
   // La pantalla principal no muestra un marco hasta que esté dibujado: se le avisa desde el primer instante y en cada cambio.
   if (!esTope) {
     const decirEstado = () => { try { frameElement?.dispatchEvent(new CustomEvent('uax-estado', { bubbles: true })); } catch { /* otro sitio */ } };
@@ -11,6 +15,8 @@
   }
   // El ancho de celular lo decide la página superior, aunque sea un marco.
   let a = await UAX.leer();
+  const anotarRopa = () => { fondear(a); try { localStorage.setItem('uax-ropa', JSON.stringify({ tema: a.tema, luz: a.luz })); } catch { /* sin espacio */ } };
+  anotarRopa();
   if (UAX.enApp) a.on = true; // en la app no hay vuelta a la página vieja
   // En el celular la sesión se recuerda desde el principio; se puede apagar en Apariencia.
   if (UAX.enApp && esTope && !(await UAX.api.storage.local.get('recordar')).hasOwnProperty('recordar')) { a.recordar = true; await UAX.api.storage.local.set({ recordar: true }).catch(() => {}); }
@@ -33,7 +39,7 @@
   if (a.on) { raizHtml.dataset.uax = 'espera'; setTimeout(() => { if (raizHtml.dataset.uax === 'espera') raizHtml.dataset.uax = 'off'; }, 30000); }
   if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
   ponerVista();
-  if (!document.body || document.body.tagName === 'FRAMESET') { raizHtml.dataset.uax = 'off'; return; }
+  if (!document.body || document.body.tagName === 'FRAMESET') { if (a.on && document.body) raizHtml.dataset.uaxMarcos = ''; raizHtml.dataset.uax = 'off'; return; }
 
   // ¿Somos la pantalla principal? (tope, o un marco cuyos padres son solo <frameset>)
   const principal = (() => { try { for (let w = window; w !== w.parent; w = w.parent) if (w.parent.document.body?.tagName !== 'FRAMESET') return false; return true; } catch { return false; } })();
@@ -704,7 +710,7 @@
     if (nueva) app.classList.add(modelo.tipo === 'pagina' || vista !== 'inicio' || (claveVista && modelo.tipo === 'academico') ? 'pasa' : 'entra');
     const otra = abierta !== hojaAntes;
     if (abierta && otra) app.classList.add('abre');
-    turno = UAX.esNoche(a); const ropa = a.tema + turno; if (temaAntes && temaAntes !== ropa) app.classList.add('cambia');
+    turno = UAX.esNoche(a); fondear(a); const ropa = a.tema + turno; if (temaAntes && temaAntes !== ropa) app.classList.add('cambia');
     if (mapa && (ropa !== temaAntes || ancha !== mapa.el.classList.contains('ancha'))) mapa.vestir(a, ancha);
     claveVista = clave; hojaAntes = abierta; temaAntes = ropa;
     lienzo.append(app); UAX.heredarEscena(app); while (lienzo.firstChild !== app) lienzo.firstChild.remove();
@@ -800,6 +806,6 @@
     if (Object.keys(ch).every((k) => ['avisos', 'horarioU', 'dueno', 'programa', 'copias', 'bienvenida'].includes(k))) {
       await cargarAvisos(); sincronizar(); if (fondo?.elige && programa?.t) { fondo.elige = null; pintar(); leerSiguiente(); } else if (hoja === 'recordatorios' || hoja === 'ajustes' && 'programa' in ch || ch.copias && !ch.copias.newValue) pintar(); else alDia(); return;
     }
-    a = await UAX.leer(); ponerVista(); firma = ''; if (modelo.tipo === 'login') pintar(); else { modelo = leerPagina(); firma = huella(modelo); pintar(); } });
+    a = await UAX.leer(); anotarRopa(); ponerVista(); firma = ''; if (modelo.tipo === 'login') pintar(); else { modelo = leerPagina(); firma = huella(modelo); pintar(); } });
 
 })();
