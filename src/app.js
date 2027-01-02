@@ -4,8 +4,19 @@
   if (!raizHtml || raizHtml.tagName !== 'HTML') return;
   if (window.name === 'seccionArbol') { raizHtml.dataset.uax = 'off'; return; } // el menú lo dibuja la página que lo contiene
   const esTope = window === top;
+  // El color del tema se pone antes del primer cuadro: los ajustes llegan después, así que el último tema queda anotado en la página.
+  const fondear = (x) => { const c = UAX.colores(x); raizHtml.style.setProperty('--uax-fondo', c.fondo); raizHtml.style.setProperty('--uax-marca', c.marca); };
+  let ropaAntes = {}; try { ropaAntes = JSON.parse(localStorage.getItem('uax-ropa')) ?? {}; } catch { /* sin permiso */ }
+  fondear({ ...UAX.INICIAL, ...ropaAntes });
+  // La pantalla principal no muestra un marco hasta que esté dibujado: se le avisa desde el primer instante y en cada cambio.
+  if (!esTope) {
+    const decirEstado = () => { try { frameElement?.dispatchEvent(new CustomEvent('uax-estado', { bubbles: true })); } catch { /* otro sitio */ } };
+    decirEstado(); new MutationObserver(decirEstado).observe(raizHtml, { attributes: true, attributeFilter: ['data-uax'] });
+  }
   // El ancho de celular lo decide la página superior, aunque sea un marco.
   let a = await UAX.leer();
+  const anotarRopa = () => { fondear(a); try { localStorage.setItem('uax-ropa', JSON.stringify({ tema: a.tema, luz: a.luz })); } catch { /* sin espacio */ } };
+  anotarRopa();
   if (UAX.enApp) a.on = true; // en la app no hay vuelta a la página vieja
   // En el celular la sesión se recuerda desde el principio; se puede apagar en Apariencia.
   if (UAX.enApp && esTope && !(await UAX.api.storage.local.get('recordar')).hasOwnProperty('recordar')) { a.recordar = true; await UAX.api.storage.local.set({ recordar: true }).catch(() => {}); }
@@ -28,7 +39,7 @@
   if (a.on) { raizHtml.dataset.uax = 'espera'; setTimeout(() => { if (raizHtml.dataset.uax === 'espera') raizHtml.dataset.uax = 'off'; }, 30000); }
   if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
   ponerVista();
-  if (!document.body || document.body.tagName === 'FRAMESET') { raizHtml.dataset.uax = 'off'; return; }
+  if (!document.body || document.body.tagName === 'FRAMESET') { if (a.on && document.body) raizHtml.dataset.uaxMarcos = ''; raizHtml.dataset.uax = 'off'; return; }
 
   // ¿Somos la pantalla principal? (tope, o un marco cuyos padres son solo <frameset>)
   const principal = (() => { try { for (let w = window; w !== w.parent; w = w.parent) if (w.parent.document.body?.tagName !== 'FRAMESET') return false; return true; } catch { return false; } })();
@@ -128,6 +139,24 @@
   const flecha = () => h('span', { class: 'ch', 'aria-hidden': 'true' }, icono('atras'));
 
   // ---------- Bloques ----------
+  // Lo que hay que saber de la pantalla, arriba y en grande; debajo, los datos que lo acompañan.
+  const saber = (rot, t, sub, hs = []) => [h('div', { class: 'carta saber' }, h('span', {}, rot), h('b', { class: t.length > 12 ? 'frase' : '' }, t), sub && h('p', {}, sub)), hs.length > 0 && h('div', { class: 'hechos' }, hs.map(([r, v, x, mal]) => h('div', { class: 'carta hecho' }, h('span', { class: 'rot' }, r), h('b', { class: mal ? 'baja' : '' }, v), x && h('small', {}, x))))];
+  const cuantas = (n, una, varias) => `${n} ${n === 1 ? una : varias}`;
+  function sobreHorario(b) {
+    const cs = UAX.leerHorario(b); if (!cs.length) return null;
+    const q = UAX.queSigue(cs), f = new Date(), iso = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`, hoy = cs.filter((c) => c.dia === (f.getDay() + 6) % 7 + 1 && (!c.desde || c.desde <= iso) && (!c.hasta || iso <= c.hasta)).length, n = new Set(cs.map((c) => plano(c.materia))).size;
+    return saber(q.titulo ? 'Lo que sigue' : 'Esta semana', q.titulo || 'No tienes clases', q.sub, [['Hoy', hoy ? String(hoy) : 'Libre', hoy > 0 && (hoy === 1 ? 'clase' : 'clases')], ['Semestre', String(n), n === 1 ? 'materia' : 'materias'], ['Semana', String(Math.round(cs.reduce((s, c) => s + c.fin - c.ini, 0) / 60)), 'horas']]);
+  }
+  function sobreTabla(b) { // recibos y listas de materias
+    const col = (re) => b.cab.findIndex((c) => re.test(plano(c.texto))), debe = UAX.leerPagos(b);
+    if (debe != null) {
+      const e = col(/^estado/), p = b.filas.filter((f) => /^(pendiente|vencid|sin pagar|en mora|debe)/.test(plano(tx(f.celdas[e])))).length, ya = b.filas.filter((f) => /^pagad/.test(plano(tx(f.celdas[e])))).length;
+      return saber('Por pagar', debe ? dinero(String(debe)) : 'Nada', [p ? cuantas(p, 'recibo pendiente', 'recibos pendientes') : 'No tienes recibos pendientes', ya && cuantas(ya, 'pagado', 'pagados')].filter(Boolean).join(' y '));
+    }
+    const m = col(/^(materia|asignatura)/), c = col(/^(creditos?|cred\b|cr\b)/); if (m < 0 || b.filas.length < 2 || b.filas.some((f) => f.celdas.flat().some((p) => p.c !== 'texto'))) return null;
+    const vistas = new Map(b.filas.map((f) => [plano(tx(f.celdas[m])), c < 0 ? NaN : parseFloat(tx(f.celdas[c]).replace(',', '.'))])), cre = [...vistas.values()].reduce((s, x) => s + x, 0);
+    return saber('En esta lista', cuantas(vistas.size, 'materia', 'materias'), cre > 0 && `Suman ${cuantas(cre, 'crédito', 'créditos')}`);
+  }
   const { DIAS } = UAX;
   function horario(b) {
     const cols = b.cab.map((c, i) => [DIAS.indexOf(plano(c.texto)), i, c.texto]).filter((c) => c[0] >= 0);
@@ -161,29 +190,32 @@
       clases[d].length ? h('div', { class: 'agenda' + (giro ? ' gira-dia' : ''), style: `--s:${giro}` }, clases[d].flatMap((k, i, l) => [h('div', { class: 'clase' }, hr(k) || h('span'), h('div', { class: 'cl' }, h('b', {}, k.mat), det(k), k.extra.map((p) => control(p)))), libre(k, l[i + 1])])) : h('p', { class: 'nota-l' }, 'No tienes clases este día.'));
   }
   function datos(b, n) { // n: las notas ya leídas, si la tabla es de notas
-    if (UAX.esHorario(b)) return [horario(b), UAX.enApp && h('button', { type: 'button', class: 'btn', onclick: pedirRecordatorios }, icono('campana'), 'Recordarme mis clases')];
+    if (UAX.esHorario(b)) return [sobreHorario(b), horario(b), UAX.enApp && h('button', { type: 'button', class: 'btn', onclick: pedirRecordatorios }, icono('campana'), 'Recordarme mis clases')];
     if (!b.filas.length) return h('div', { class: 'carta' }, h('p', { class: 'nota-l' }, 'No hay información para mostrar aquí.'));
-    if (b.filas.length === 1 && !n) return h('div', { class: 'carta kv' }, b.cab.map((c, i) => (c.texto || b.filas[0].celdas[i].length) ? h('div', {}, h('span', { class: 'rot' }, c.texto), b.filas[0].celdas[i].length ? h('b', {}, valor(b.filas[0].celdas[i], c.texto)) : h('span', {}, '–')) : null));
+    if (b.filas.length === 1 && !n) return h('div', { class: 'carta kv' }, b.cab.map((c, i) => (c.texto || b.filas[0].celdas[i].length) ? h('div', { class: soloTexto(b.filas[0].celdas[i]) || !b.filas[0].celdas[i].length ? 'dato' : '' }, h('span', { class: 'rot' }, c.texto), b.filas[0].celdas[i].length ? h('b', {}, valor(b.filas[0].celdas[i], c.texto)) : h('span', {}, '–')) : null));
+    const arriba = !n && sobreTabla(b);
     if (ancha && !n) {
       let g = '';
-      return h('div', { class: 'carta tabla' }, h('table', {}, h('thead', {}, h('tr', {}, b.cab.map((c) => h('th', { scope: 'col' }, c.texto)))),
-        h('tbody', {}, b.filas.flatMap((f) => { const t = f.grupo !== g && f.grupo ? h('tr', { class: 'g' }, h('td', { colSpan: b.cab.length }, f.grupo)) : null; g = f.grupo; return [t, h('tr', {}, f.celdas.map((c, i) => h('td', {}, valor(c, b.cab[i].texto))), )]; }))));
+      return [arriba, h('div', { class: 'carta tabla' }, h('table', {}, h('thead', {}, h('tr', {}, b.cab.map((c) => h('th', { scope: 'col' }, c.texto)))),
+        h('tbody', {}, b.filas.flatMap((f) => { const t = f.grupo !== g && f.grupo ? h('tr', { class: 'g' }, h('td', { colSpan: b.cab.length }, f.grupo)) : null; g = f.grupo; return [t, h('tr', {}, f.celdas.map((c, i) => h('td', {}, valor(c, b.cab[i].texto))), )]; }))))];
     }
     // Celular: una tarjeta por fila; encabeza la columna que mejor la identifica.
     let kt = b.cab.findIndex((c) => /^(materia|asignatura|nombre|programa|requisito|concepto|descripcion)/.test(plano(c.texto)));
     if (kt < 0) kt = b.cab.findIndex((c, i) => c.texto && tx(b.filas[0].celdas[i]));
-    return h('div', { class: 'filas' }, b.filas.map((f) => {
+    const tarjeta = (f) => {
       const sel = f.celdas.flat().find((p) => p.c === 'marca');
       const notas = f.celdas.map((c, i) => [i, tx(c)]).filter(([i, t]) => i !== kt && soloTexto(f.celdas[i]) && UAX.esNota(b.cab[i].texto) && /^[0-5]([.,]\d+)?$/.test(t));
       const de = notas.find(([i]) => /^(definitiva|def\b|nota final|nota definitiva|promedio)/.test(plano(b.cab[i].texto))), cortes = notas.filter((n) => n !== de), todas = n ? b.cab.map((c, i) => i).filter((i) => i !== kt && i !== de?.[0] && UAX.esNota(b.cab[i].texto) && !/^(definitiva|def\b|nota final|nota definitiva|promedio)/.test(plano(b.cab[i].texto)) && (soloTexto(f.celdas[i]) || !f.celdas[i].length)) : [];
       const con = (re) => f.celdas.findIndex((c, i) => i !== kt && soloTexto(c) && re.test(plano(b.cab[i].texto)));
       const est = con(/^estado/), tot = con(/^(total|valor|saldo)/), usadas = new Set([...notas.map((n) => n[0]), est, tot]);
-      const meta = notas.length ? f.celdas.map((c, i) => i).filter((i) => i !== kt && !usadas.has(i) && soloTexto(f.celdas[i]) && b.cab[i].texto && tx(f.celdas[i]).length < 14) : []; meta.forEach((i) => usadas.add(i)); todas.forEach((i) => usadas.add(i));
+      const meta = notas.length || n ? f.celdas.map((c, i) => i).filter((i) => i !== kt && !usadas.has(i) && soloTexto(f.celdas[i]) && b.cab[i].texto && tx(f.celdas[i]).length < 14) : []; meta.forEach((i) => usadas.add(i)); todas.forEach((i) => usadas.add(i));
       const pie = f.celdas.map((c, i) => (i !== kt && c.length && c.every((p) => p.c === 'boton') ? i : -1)).filter((i) => i >= 0); pie.forEach((i) => usadas.add(i));
       const mia = n?.materias.find((m) => m.fila === b.filas.indexOf(f)), va = mia && UAX.calcular(mia, n.cortes).vas, num = de ? de[1] : va != null ? va.toFixed(1) : '', v = parseFloat(num.replace(',', '.')), baja = (t) => (parseFloat(t.replace(',', '.')) < 3 ? 'baja' : '');
-      return h('div', { class: 'fila' + (n ? ' mat' : '') }, f.grupo && h('span', { class: 'rot' }, n ? UAX.titulo(f.grupo) : f.grupo),
+      // Los datos cortos van cada uno en su bloque; lo que se elige o se escribe queda a lo ancho.
+      const cortos = f.celdas.map((c, i) => i).filter((i) => i !== kt && !usadas.has(i) && b.cab[i].texto && f.celdas[i].length && soloTexto(f.celdas[i]) && tx(f.celdas[i]).length < 60 && !(UAX.esNota(b.cab[i].texto) && /^[0-5]([.,]\d+)?$/.test(tx(f.celdas[i])))); cortos.forEach((i) => usadas.add(i));
+      return h('div', { class: 'fila' + (n ? ' mat' : '') }, n && f.grupo && h('span', { class: 'rot' }, UAX.titulo(f.grupo)),
         h('div', { class: 'enc' }, sel && control(sel, tx(f.celdas[kt] ?? [])),
-          h('div', { class: 'cabt' }, h('span', { class: 'cabz' }, kt < 0 ? '' : n ? UAX.titulo(tx(f.celdas[kt])) : tx(f.celdas[kt])), meta.length > 0 && h('div', { class: 'det' }, meta.map((i) => h('span', {}, b.cab[i].texto + ' ' + tx(f.celdas[i]))))),
+          h('div', { class: 'cabt' }, h('span', { class: 'cabz' }, kt < 0 ? '' : n || /^(materia|asignatura)/.test(plano(b.cab[kt].texto)) ? UAX.titulo(tx(f.celdas[kt])) : tx(f.celdas[kt])), meta.length > 0 && h('div', { class: 'det' }, meta.map((i) => h('span', {}, b.cab[i].texto + ' ' + tx(f.celdas[i]))))),
           n && num && h('div', { class: 'def ' + baja(num) }, h('b', {}, num), !de && h('span', {}, 'hasta hoy')),
           !n && de && h('div', { class: 'def' + (parseFloat(de[1].replace(',', '.')) < 3 ? ' baja' : '') }, h('b', {}, de[1]), h('span', {}, b.cab[de[0]].texto)),
           est >= 0 && estado(tx(f.celdas[est]))),
@@ -191,12 +223,16 @@
         todas.length > 0 && h('div', { class: 'cortes' }, todas.map((i) => { const t = tx(f.celdas[i]), [, p] = b.cab[i].texto.match(/(\d{1,3}\s*%)/) ?? []; return h('div', {}, h('span', {}, b.cab[i].texto.replace(/\s*\(?\d{1,3}\s*%\)?/, '') + (p ? ` · ${p}` : '')), h('b', { class: t ? baja(t) : 'sin' }, t || '–')); })),
         tot >= 0 && h('div', { class: 'monto' }, h('b', {}, dinero(tx(f.celdas[tot]))), h('span', { class: 'rot' }, b.cab[tot].texto)),
         !n && cortes.length > 0 && h('div', { class: 'cortes' }, cortes.map(([i, t]) => h('div', {}, h('span', {}, b.cab[i].texto), h('b', { class: parseFloat(t.replace(',', '.')) < 3 ? 'baja' : '' }, t)))),
+        cortos.length > 0 && h('div', { class: 'kv' }, cortos.map((i) => h('div', { class: 'dato' }, h('span', { class: 'rot' }, b.cab[i].texto), h('b', {}, valor(f.celdas[i], b.cab[i].texto))))),
         f.celdas.map((c, i) => {
           if (usadas.has(i)) return null;
           const ps = c.filter((p) => p !== sel && !(i === kt && p.c === 'texto')); if (!ps.length) return null;
           return b.cab[i].texto ? h('div', { class: 'par' + (ps.some((p) => ['campo', 'lista', 'area'].includes(p.c)) ? ' ctl' : '') }, h('span', { class: 'rot' }, b.cab[i].texto), valor(ps, b.cab[i].texto)) : grupo(ps);
         }), pie.length > 0 && h('div', { class: 'ps' }, pie.flatMap((i) => f.celdas[i]).map((p) => control(p))), f.tr && h('button', { type: 'button', class: 'btn', onclick: () => pulsar(f.tr) }, 'Abrir'));
-    }));
+    };
+    if (n || !b.filas.some((f) => f.grupo)) return [arriba, h('div', { class: 'filas' }, b.filas.map(tarjeta))];
+    const gs = []; for (const f of b.filas) { if (!gs.length || gs.at(-1).t !== f.grupo) gs.push({ t: f.grupo, l: [] }); gs.at(-1).l.push(f); }
+    return [arriba, gs.map((g) => h('section', { class: 'sec' }, g.t && h('h3', {}, UAX.titulo(g.t)), h('div', { class: 'filas' }, g.l.map(tarjeta))))];
   }
   // Las notas en dos vistas: cómo vas en cada materia y un semáforo con lo que falta. Debajo, el Excel.
   let excel = ''; // '', 'listo' o 'error'
@@ -209,9 +245,13 @@
     };
     const pesos = d.cortes.every((c) => c.peso) && d.cortes.map((c) => `${c.nombre} ${Math.round(c.peso * 100)} %`).join(', ');
     const materias = `${con.length} ${con.length === 1 ? 'materia' : 'materias'}`, elegir = (v) => () => { panelNotas = v; pintar(); };
-    const vista1 = () => [prom != null && h('div', { class: 'prom' }, h('b', {}, prom.toFixed(1)), h('div', {}, h('b', {}, cre ? 'Promedio ponderado' : 'Promedio'), h('span', { class: 'rot' }, cre ? `${cre} créditos en ${materias}` : 'De ' + materias))), datos(b, d), h('p', { class: 'nota-l' }, 'La raya marca el 3.0.')];
-    const vista2 = () => h('div', { class: 'carta sec' }, h('div', {}, d.materias.map((m) => { const r = UAX.calcular(m, d.cortes); return h('div', { class: 'falta' }, h('span', {}, UAX.titulo(m.materia)), r.falta > 0 && r.falta <= 5 && h('b', {}, r.falta.toFixed(1)), h('span', { class: 'est' + (TONO[r.estado] ?? ' av') }, r.estado)); })),
-      h('p', { class: 'nota-l' }, pesos ? `El número es la nota mínima que necesitas en lo que queda para terminar con 3.0. Es un estimado: ${pesos}.` : d.materias.every((m) => m.definitiva) ? 'Se calculó con la definitiva que ya aparece en tus notas.' : 'No sabemos cuánto vale cada nota. Descarga el Excel y escribe los pesos en la segunda hoja.'));
+    const vas = d.materias.map((m) => ({ m: UAX.titulo(m.materia), ...UAX.calcular(m, d.cortes) })), mejor = vas.filter((x) => x.vas != null).sort((x, y) => y.vas - x.vas)[0], bajas = vas.filter((x) => x.vas != null && x.vas < UAX.META).length;
+    const vista1 = () => [prom != null && saber(cre ? 'Promedio ponderado' : 'Promedio', prom.toFixed(1), cre ? `${cuantas(cre, 'crédito', 'créditos')} en ${materias}` : 'De ' + materias, [['Tu mejor nota', mejor.vas.toFixed(1), mejor.m], ['Por debajo de 3.0', bajas ? String(bajas) : 'Ninguna', bajas && (bajas === 1 ? 'materia' : 'materias'), bajas > 0]]), datos(b, d), h('p', { class: 'nota-l' }, 'La raya marca el 3.0.')];
+    const bien = vas.filter((r) => TONO[r.estado]).length, nuevas = vas.filter((r) => r.estado === 'Sin notas').length, ojo = vas.length - bien - nuevas, explica = (r) => (r.falta > 5 ? 'Ni con 5.0 en lo que queda llegas a 3.0.' : r.falta > 0 ? ['Necesitas ', h('b', {}, r.falta.toFixed(1)), ' en lo que queda.'] : r.falta === 0 ? 'Ya tienes asegurado el 3.0.'
+      : r.estado === 'Sin notas' ? 'Todavía no te han subido notas.' : r.estado === 'Faltan pesos' ? 'Falta saber cuánto vale cada nota.' : r.estado === 'Revisar' ? 'Hay una nota que no se pudo leer.' : r.vas < UAX.META ? ['Terminaste con ', h('b', { class: 'baja' }, r.vas.toFixed(1)), `. Te faltó ${(UAX.META - r.vas).toFixed(1)} para pasar.`] : ['Terminaste con ', h('b', {}, r.vas.toFixed(1)), '.']);
+    const vista2 = () => [saber('Tu semestre', bien === vas.length ? 'Todo en verde' : bien ? `${bien} de ${vas.length} en verde` : 'Nada en verde', [ojo && (ojo === 1 ? '1 materia necesita que la mires' : `${ojo} materias necesitan que las mires`), nuevas && `${nuevas} sin notas todavía`].filter(Boolean).join(', ')),
+      h('div', { class: 'filas' }, vas.map((r) => h('div', { class: 'fila falta' }, h('div', { class: 'enc' }, h('span', { class: 'cabt cabz' }, r.m), h('span', { class: 'est' + (TONO[r.estado] ?? ' av') }, r.estado)), h('p', {}, explica(r))))),
+      h('p', { class: 'nota-l' }, pesos ? `Lo que falta se calcula para terminar con 3.0. Es un estimado: ${pesos}.` : d.materias.every((m) => m.definitiva) ? 'Se calculó con la definitiva que ya aparece en tus notas.' : 'No sabemos cuánto vale cada nota. Descarga el Excel y escribe los pesos en la segunda hoja.')];
     return h('section', { class: 'sec notas' }, h('div', { class: 'seg', role: 'group', 'aria-label': 'Vista de notas' }, [['notas', 'Este semestre'], ['semaforo', 'Semáforo']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(panelNotas === v), onclick: elegir(v) }, t))), panelNotas === 'semaforo' ? vista2() : vista1(),
       h('div', { class: 'ps' }, h('button', { type: 'button', class: 'btn', onclick: descargar }, icono('descargar'), excel === 'listo' ? 'Descargar otra vez' : 'Descargar en Excel'), excel === 'listo' && [h('button', { type: 'button', class: 'btn p', onclick: () => UAX.nativo({ abrirArchivo: 1 }) }, 'Abrir'), h('button', { type: 'button', class: 'btn', onclick: () => UAX.nativo({ compartirArchivo: 1 }) }, 'Compartir')]),
       excel && h('p', { class: excel === 'error' ? 'error' : 'nota-l', role: 'status' }, excel === 'error' ? 'No se pudo guardar el Excel. Revisa si tienes espacio libre.' : 'Quedó en Descargas. Lleva tus notas, así que mira bien con quién lo compartes.'));
@@ -221,7 +261,8 @@
     if (b.t === 'titulo') return h('h2', {}, b.texto);
     if (b.t === 'subtitulo') return h('h3', {}, b.texto);
     if (b.t === 'datos') return datos(b);
-    if (b.t === 'pares') return h('div', { class: 'carta kv' }, b.pares.map((p) => h('div', {}, p.rot && h('span', { class: 'rot' }, p.rot), p.ps.length ? grupo(p.ps, p.rot) : '–')));
+    if (b.t === 'pares') return h('div', { class: 'carta kv' }, b.pares.map((p) => h('div', { class: soloTexto(p.ps) || !p.ps.length ? 'dato' : '' }, p.rot && h('span', { class: 'rot' }, p.rot), p.ps.length ? grupo(p.ps, p.rot) : '–')));
+    if (soloTexto(b.ps)) return h('div', { class: 'carta avisa' }, h('i', { class: 'cuadro' }, icono('info')), grupo(b.ps));
     return b.ps.every((p) => p.c === 'boton') ? grupo(b.ps) : h('div', { class: 'carta' }, grupo(b.ps));
   }
   // El título de la página ya está en la barra: no se repite.
@@ -295,13 +336,31 @@
   }
   // El portal deja a la vista el apartado anterior hasta que responde: mientras tanto no se muestra.
   const docDe = (m) => { try { return m?.contentDocument; } catch { return null; } };
+  // Mientras la página llega, el marco es un recuadro blanco. Las que quedan con el diseño del portal cuentan cuando ya tienen algo que mostrar.
+  const marcoListo = (m) => {
+    const d = docDe(m); if (!d) return true; // otro sitio
+    const u = d.documentElement?.dataset.uax; if (u === 'on') return true;
+    return u !== 'espera' && (u || !UAX.enApp) && d.readyState === 'complete' && d.URL !== 'about:blank' && !!d.body && (d.body.tagName === 'FRAMESET' || !!d.body.textContent.trim() || !!d.querySelector('img,embed,object,iframe,canvas'));
+  };
+  let lento = false, mostrado = null; // mostrado: si el marco de la última pintura estaba listo
+  const vigilar = () => { clearTimeout(relojEspera); lento = false; relojEspera = setTimeout(() => { if (dejado) dejado.tarda = true; else if (vista === 'pagina' && !marcoListo(modelo.marco)) lento = true; else return; pintar(); }, 15e3); };
+  function estadoMarco(e) {
+    if (e.target !== modelo?.marco || vista !== 'pagina' || mostrado === null || fuera()) return;
+    const listo = marcoListo(e.target); if (listo === mostrado) return;
+    if (!listo) { ponerCarga(true); vigilar(); } pintar();
+  }
+  // Un marco recién creado puede estrenar su página en la misma ventana vacía, y ahí el sistema no vuelve a correr la app: se corre desde aquí.
+  const revivir = (m) => {
+    const d = docDe(m); if (!UAX.enApp || !d?.documentElement || d.documentElement.dataset.uax || !/^https?:/.test(d.URL)) return;
+    try { m.contentWindow.eval(`(${uaxGuion})()`); } catch { d.documentElement.dataset.uax = 'off'; }
+  };
   const pedir = (i) => {
     if (fuera()) { dejado = null; return; } // se muestra la copia
     const m = modelo.marco; ponerCarga(!!fondo?.actual || cargando);
     if (fondo?.actual) { fondo.luego = i; dejado = { m, d: docDe(m), tarda: false }; return; } // hay una lectura a medias: lo tocado va en cuanto termine
-    dejado = m && rotulos.get(m) !== i.texto ? { m, d: docDe(m), tarda: false } : null; clearTimeout(relojEspera); if (dejado) relojEspera = setTimeout(() => { if (dejado) { dejado.tarda = true; pintar(); } }, 15e3); abrirPestana(i);
+    dejado = m && rotulos.get(m) !== i.texto ? { m, d: docDe(m), tarda: false } : null; vigilar(); abrirPestana(i);
   };
-  const sigueElViejo = () => { if (fondo?.luego || reabre) return true; if (dejado && (modelo.marco !== dejado.m || docDe(dejado.m) !== dejado.d)) { dejado = null; clearTimeout(relojEspera); } return !!dejado; };
+  const sigueElViejo = () => { if (fondo?.luego || reabre) return true; if (dejado && (modelo.marco !== dejado.m || docDe(dejado.m) !== dejado.d)) dejado = null; return !!dejado; };
   const volver = () => {
     sentido = -1; quiereNotas = 0; const x = camino.pop() ?? { vista: 'inicio' }; vista = x.vista; if (vista !== 'pagina') return;
     const i = items().find((k) => k.texto === x.actual); if (!i) { vista = 'inicio'; camino = []; return; }
@@ -556,31 +615,34 @@
   const renglon = (o) => h('button', { class: 'ren op', type: 'button', onclick: o.f }, h('i', { class: 'cuadro' }, icono(o.i)), h('span', { lang: 'es' }, o.t), flecha());
   function pAcademico() {
     const it = items(), busca = (re) => it.find((i) => re.test(plano(i.texto)));
+    const sinMenu = !it.length; // mientras llega el menú, cada pieza ya ocupa su lugar
     const inicio = () => {
       const [t, q] = textoHoy(), gp = guardada('prom'), gd = guardada('debe'), prom = dato('uax-prom') ?? gp?.prom, debe = dato('uax-debe') ?? gd?.debe, vieja = Math.min(...[dato('uax-prom') == null && gp?.cuando, dato('uax-debe') == null && gd?.cuando].filter(Boolean)), pagos = irA(/^liquidacion|^pagos?$/);
-      const cifra = (rot, v, falta, f) => f && h('button', { class: 'carta cifra', type: 'button', onclick: f }, h('span', { class: 'rot' }, rot), h('b', { class: v ? '' : 'sin' }, v || falta));
+      const cifra = (rot, v, falta, f) => (f || sinMenu) && h('button', { class: 'carta cifra', type: 'button', disabled: !f, onclick: f }, h('span', { class: 'rot' }, rot), h('b', { class: v ? '' : 'sin' }, v || falta));
       const cielo = ciel('', '', 'hoy', true); cielo.querySelector('.dice').replaceWith(t);
-      return [cielo, h('div', { class: 'cuerpo' }, !it.length && esqueleto(), fuera() && h('div', { class: 'carta sinred' }, h('p', {}, h('b', {}, 'Sin conexión'), 'Ves la copia guardada en este celular.'), modelo.fuera && h('button', { class: 'btn', type: 'button', onclick: entrar }, 'Reintentar')), tuDia(q), h('div', { class: 'cifras' }, cifra('Promedio', prom, buscando('notas') ? 'Buscando…' : 'Ver notas', padreNotas() || notasDe() ? irNotas : null), cifra('Por pagar', debe && (debe === '0' ? 'Nada' : dinero(debe)), buscando('pagos') ? 'Buscando…' : 'Ver pagos', pagos)), vieja < Infinity && h('p', { class: 'nota-l' }, `Actualizado ${cuandoFue(vieja)}`),
-        UAX.enApp && h('div', { class: 'lista' }, h('button', { class: 'ren', type: 'button', onclick: abrirRecordatorios }, icono('campana'), h('span', {}, 'Recordatorios'), flecha())))];
+      return [cielo, h('div', { class: 'cuerpo' }, fuera() && h('div', { class: 'carta sinred' }, h('p', {}, h('b', {}, 'Sin conexión'), 'Ves la copia guardada en este celular.'), modelo.fuera && h('button', { class: 'btn', type: 'button', onclick: entrar }, 'Reintentar')), tuDia(q) || sinMenu && h('div', { class: 'esq dia' }, h('i')), h('div', { class: 'cifras' }, cifra('Promedio', prom, sinMenu || buscando('notas') ? 'Buscando…' : 'Ver notas', padreNotas() || notasDe() ? irNotas : null), cifra('Por pagar', debe && (debe === '0' ? 'Nada' : dinero(debe)), sinMenu || buscando('pagos') ? 'Buscando…' : 'Ver pagos', pagos)),
+        UAX.enApp && h('div', { class: 'lista' }, h('button', { class: 'ren', type: 'button', onclick: abrirRecordatorios }, icono('campana'), h('span', {}, 'Recordatorios'), flecha())), vieja < Infinity && h('p', { class: 'nota-l' }, `Actualizado ${cuandoFue(vieja)}`))]; // al final: aparece y se va sin mover nada
     };
     const todo = () => {
       const cs = carpetas(), de = cs.flatMap((c) => c.l), ult = ultimas().map((t) => items().find((i) => i.texto === t)).filter(Boolean).map(opcion);
+      const pr = dato('uax-prom') ?? guardada('prom')?.prom, de2 = dato('uax-debe') ?? guardada('debe')?.debe, sabe = { Materias: pr && `Promedio ${pr}`, 'Pagos y papeles': de2 && (de2 === '0' ? 'Nada por pagar' : `Debes ${dinero(de2)}`) };
       const nada = h('p', { class: 'nota-l', role: 'status', hidden: true }, 'No hay ninguna opción con ese nombre.'), hallado = h('div', { class: 'lista', hidden: true });
-      const quietas = [h('div', { class: 'carpetas' }, cs.map((c) => h('button', { class: 'carta carpeta', type: 'button', onclick: () => { abierto = c.t; hoja = 'carpeta'; pintar(); } }, h('span', { class: 'tapa' }, h('i', { class: 'cuadro' }, icono(c.i)), h('b', { class: 'cuantas', 'aria-label': `${c.l.length} opciones` }, c.l.length)), h('b', {}, c.t), h('small', {}, c.l.slice(0, 3).map((o) => o.t).join(', '))))),
+      const quietas = [h('div', { class: 'carpetas' }, cs.map((c) => h('button', { class: 'carta carpeta', type: 'button', onclick: () => { abierto = c.t; hoja = 'carpeta'; pintar(); } }, h('span', { class: 'tapa' }, h('i', { class: 'cuadro' }, icono(c.i)), h('b', { class: 'cuantas', 'aria-label': `${c.l.length} opciones` }, c.l.length)), h('b', {}, c.t), sabe[c.t] && h('span', { class: 'clave' }, sabe[c.t]), h('small', {}, c.l.slice(0, 3).map((o) => o.t).join(', '))))),
         ult.length > 0 && h('section', { class: 'sec' }, h('h2', {}, 'Lo último que abriste'), h('div', { class: 'lista' }, ult.map(renglon))), modelo.salir && h('button', { class: 'btn q x', type: 'button', onclick: cerrarSesion }, icono('salir'), 'Cerrar sesión')].filter(Boolean);
       const filtrar = () => { const q = plano(buscado).trim(), l = q ? de.filter((o) => plano(o.t + ' ' + (o.extra ?? '')).includes(q)) : []; hallado.replaceChildren(...l.map(renglon)); hallado.hidden = !l.length; nada.hidden = !q || !!l.length; quietas.forEach((x) => { x.hidden = !!q; }); };
       const cuerpo = h('div', { class: 'cuerpo todas' }, h('label', { class: 'busca' }, icono('buscar'), h('input', { type: 'search', value: buscado, placeholder: 'Buscar una opción', 'aria-label': 'Buscar una opción', enterKeyHint: 'search', oninput: (e) => { buscado = e.target.value; filtrar(); } })), hallado, nada, quietas);
       if (buscado) filtrar(); return cuerpo;
     };
     const ir = (v) => () => { sentido = v === 'inicio' ? -1 : 1; quiereNotas = 0; buscado = ''; pasarA(v); pintar(); }, enPagina = (re) => vista === 'pagina' && re(actual), esHor = (t) => /^horario$/.test(plano(t));
-    const SITIOS = [['Hoy', 'inicio', ir('inicio'), vista === 'inicio'], irA(/^horario$/) && ['Semana', 'horario', irA(/^horario$/), enPagina(esHor)], (padreNotas() || notasDe()) && ['Notas', 'notas', irNotas, enPagina(deNotas)], ['Todo', 'menu', ir('todo'), vista === 'todo' || enPagina((t) => !esHor(t) && !deNotas(t))]].filter(Boolean);
-    const vieja = vista === 'pagina' && sigueElViejo(), sinLinea = vista === 'pagina' && fuera() && rotulos.get(modelo.marco) !== actual, cop = (vieja || sinLinea) && copias[actual], conMarco = vista === 'pagina' && !vieja && !sinLinea && modelo.marco, fijas = SITIOS.slice(1, -1).some((x) => x[3]);
+    const SITIOS = [['Hoy', 'inicio', ir('inicio'), vista === 'inicio'], (sinMenu || irA(/^horario$/)) && ['Semana', 'horario', irA(/^horario$/), enPagina(esHor)], (sinMenu || padreNotas() || notasDe()) && ['Notas', 'notas', sinMenu ? null : irNotas, enPagina(deNotas)], ['Todo', 'menu', ir('todo'), vista === 'todo' || enPagina((t) => !esHor(t) && !deNotas(t))]].filter(Boolean);
+    const otra = vista === 'pagina' && sigueElViejo(), sinLinea = vista === 'pagina' && fuera() && rotulos.get(modelo.marco) !== actual, sube = vista === 'pagina' && !otra && !sinLinea && modelo.marco, vieja = otra || !!sube && !marcoListo(sube), cop = (vieja || sinLinea) && copias[actual], conMarco = !vieja && sube, fijas = SITIOS.slice(1, -1).some((x) => x[3]);
     const cab = vista !== 'inicio' && cabecera(vista === 'todo' ? 'Todo' : esHor(actual) ? 'Tu semana' : deNotas(actual) ? 'Tus notas' : actual, vista === 'todo' || fijas ? null : () => { volver(); pintar(); });
-    const medio = h('div', { class: 'fijo medio' }, vista === 'inicio' ? inicio() : vista === 'todo' ? todo() : h('div', { class: 'cuerpo' }, cop && h('p', { class: 'nota-l', role: 'status' }, `${sinLinea ? 'Sin conexión' : 'Buscando lo más reciente'}. Copia guardada ${cuandoFue(cop.cuando)}`), cop && bloques(cop.bs), sinLinea ? !cop && h('div', { class: 'carta' }, h('p', {}, 'No hay conexión y esta página aún no tiene copia. Se guarda la primera vez que la abres con internet.')) : !vieja ? bloques(modelo.bloques) : !dejado?.tarda ? !cop && esqueleto() : h('div', { class: 'carta sec' }, h('p', {}, 'La universidad está tardando en responder.'), h('button', { class: 'btn p', type: 'button', onclick: () => { const i = items().find((x) => x.texto === actual); if (i) { pedir(i); pintar(); } } }, 'Intentar otra vez'))));
+    const medio = h('div', { class: 'fijo medio' + (vista === 'inicio' ? ' vistazo' : '') }, vista === 'inicio' ? inicio() : vista === 'todo' ? todo() : h('div', { class: 'cuerpo' }, cop && sinLinea && h('p', { class: 'nota-l', role: 'status' }, `Sin conexión. Copia guardada ${cuandoFue(cop.cuando)}`), cop && bloques(cop.bs), cop && !sinLinea && !dejado?.tarda && !lento && h('p', { class: 'flota', role: 'status' }, h('span', {}, `Buscando lo más reciente. Copia guardada ${cuandoFue(cop.cuando)}`)), sinLinea ? !cop && h('div', { class: 'carta' }, h('p', {}, 'No hay conexión y esta página aún no tiene copia. Se guarda la primera vez que la abres con internet.')) : !vieja ? bloques(modelo.bloques) : !(dejado?.tarda || lento) ? !cop && esqueleto() : h('div', { class: 'carta sec' }, h('p', {}, 'La universidad está tardando en responder.'), h('button', { class: 'btn p', type: 'button', onclick: () => { const i = items().find((x) => x.texto === actual); if (i) { pedir(i); pintar(); } } }, 'Intentar otra vez'))));
     const partes = [h('div', { class: 'fijo arriba' + (cab ? '' : ' vacia') + (cargando ? ' carga' : '') }, cab, h('i', { class: 'avance' })), !conMarco && medio,
-      ancha ? h('div', { class: 'fijo lado' }, SITIOS.filter((x) => x[0] !== 'Todo' || vista === 'todo').map(([t, i, f, si]) => fila(t, i, f, 'item sitio', { 'aria-current': si ? 'page' : null })), h('hr'), listaMenu(), h('hr'), fila('Mapa de la Sede Norte', 'edificio', abrirMapa), UAX.enApp && fila('Recordatorios', 'campana', abrirRecordatorios), fila('Apariencia', 'paleta', abrirHoja('ajustes')), modelo.salir && fila('Cerrar sesión', 'salir', cerrarSesion))
-        : h('div', { class: 'fijo abajo' }, h('nav', { class: 'nav', 'aria-label': 'Principal' }, SITIOS.map(([t, i, f, si]) => h('button', { type: 'button', 'aria-current': si ? 'page' : null, onclick: f }, h('i', { class: 'pil' }), icono(i), h('span', {}, t)))))];
-    return { hijos: partes, conMarco, medio, fija: true };
+      ancha ? h('div', { class: 'fijo lado' }, SITIOS.filter((x) => x[0] !== 'Todo' || vista === 'todo').map(([t, i, f, si]) => fila(t, i, f, 'item sitio', { disabled: !f, 'aria-current': si ? 'page' : null })), h('hr'), listaMenu(), h('hr'), fila('Mapa de la Sede Norte', 'edificio', abrirMapa), UAX.enApp && fila('Recordatorios', 'campana', abrirRecordatorios), fila('Apariencia', 'paleta', abrirHoja('ajustes')), modelo.salir && fila('Cerrar sesión', 'salir', cerrarSesion))
+        : h('div', { class: 'fijo abajo' }, h('nav', { class: 'nav', 'aria-label': 'Principal' }, SITIOS.map(([t, i, f, si]) => h('button', { type: 'button', disabled: !f, 'aria-current': si ? 'page' : null, onclick: f }, h('i', { class: 'pil' }), icono(i), h('span', {}, t)))))];
+    mostrado = sube ? !!conMarco : null;
+    return { hijos: partes, conMarco, sube, copia: cop, medio, fija: true };
   }
   function pLogin() {
     const f = modelo.form;
@@ -657,7 +719,7 @@
 
   // ---------- Dibujo ----------
   let activo = true, claveVista = '', hojaAntes = null, temaAntes = '';
-  let relojPinta;
+  let relojPinta, conCopia = false; // si lo que se ve es la copia guardada
   const pintarLuego = () => { clearTimeout(relojPinta); relojPinta = setTimeout(pintar, 90); }; // lo que se lee por detrás junta sus cambios en un dibujo
   function pintar() {
     clearTimeout(relojPinta); if (!activo) return;
@@ -675,12 +737,12 @@
     if (a.modo === 'telefono' && innerWidth > 520 && principal && !p.conMarco) { app.style.width = '430px'; app.style.margin = '0 auto'; lienzo.style.cssText = `position:absolute;inset:0;background:${UAX.colores(a).linea}`; } else lienzo.style.cssText = 'position:absolute;inset:0' + (p.conMarco ? ';pointer-events:none' : '');
     host.toggleAttribute('data-hueco', !!p.conMarco);
     // Se anima solo al llegar a una pantalla o abrir un panel, no en cada redibujo.
-    const clave = [modelo.tipo, modelo.titulo, vista, vista === 'pagina' ? actual : fondo?.elige ? 'programa' : ''].join('|'), abierta = hoja || (modelo.aviso?.length ? 'aviso' : null), vieja = !abierta && hojaAntes && sombra.querySelector('.velo');
+    const clave = [modelo.tipo, modelo.tipo === 'academico' ? '' : modelo.titulo, vista, vista === 'pagina' ? actual : fondo?.elige ? 'programa' : ''].join('|'), abierta = hoja || (modelo.aviso?.length ? 'aviso' : null), vieja = !abierta && hojaAntes && sombra.querySelector('.velo');
     const nueva = clave !== claveVista; if (claveVista) pos.set(claveVista, [sc, sm]); app.style.setProperty('--s', sentido);
-    if (nueva) app.classList.add(modelo.tipo === 'pagina' || vista !== 'inicio' || (claveVista && modelo.tipo === 'academico') ? 'pasa' : 'entra');
+    if (nueva && principal) app.classList.add(modelo.tipo === 'pagina' || vista !== 'inicio' || (claveVista && modelo.tipo === 'academico') ? 'pasa' : 'entra');
     const otra = abierta !== hojaAntes;
     if (abierta && otra) app.classList.add('abre');
-    turno = UAX.esNoche(a); const ropa = a.tema + turno; if (temaAntes && temaAntes !== ropa) app.classList.add('cambia');
+    turno = UAX.esNoche(a); fondear(a); const ropa = a.tema + turno; if (temaAntes && temaAntes !== ropa) app.classList.add('cambia');
     if (mapa && (ropa !== temaAntes || ancha !== mapa.el.classList.contains('ancha'))) mapa.vestir(a, ancha);
     claveVista = clave; hojaAntes = abierta; temaAntes = ropa;
     lienzo.append(app); UAX.heredarEscena(app); while (lienzo.firstChild !== app) lienzo.firstChild.remove();
@@ -694,15 +756,21 @@
       const arr = p.medio.isConnected && vista === 'inicio' ? 0 : app.querySelector('.arriba').offsetHeight, ab = app.querySelector('.abajo')?.offsetHeight ?? 0, lado = app.querySelector('.lado'), izq = lado ? 280 + (parseFloat(host.style.getPropertyValue('--si')) || 0) : 0;
       if (lado) { lado.style.cssText = `top:0;bottom:0;left:0;width:${izq}px`; app.querySelector('.arriba').style.left = izq + 'px'; }
       p.medio.style.top = arr + 'px'; p.medio.style.left = izq + 'px'; p.medio.style.setProperty('--ab', ab + 'px'); // el contenido pasa por debajo de la barra
-      if (p.conMarco) levantar(modelo.marco, arr, izq, innerWidth - izq, innerHeight - arr - ab); else soltarMarco();
+      if (p.sube) levantar(modelo.marco, !!p.conMarco, conCopia, sm, arr, izq, innerWidth - izq, innerHeight - arr - ab); else soltarMarco();
+      if (vista !== 'pagina' || !p.conMarco) conCopia = !!p.copia;
     } else soltarMarco();
     const [s1, s2] = nueva ? pos.get(clave) ?? [0, 0] : [sc, sm]; // cada pantalla recuerda por dónde ibas
     app.scrollTop = s1; const m = app.querySelector('.medio'); if (m) m.scrollTop = s2; const j = app.querySelector('.hoja'); if (j) j.scrollTop = otra ? 0 : sh; // un panel nuevo empieza arriba
     if (foco >= 0) lienzo.querySelectorAll('input,select,textarea,button')[foco]?.focus({ preventScroll: true });
   }
   function soltarMarco() { document.querySelectorAll('[data-uax-marco]').forEach((f) => f.removeAttribute('data-uax-marco')); }
-  function levantar(f, t, l, w, al) {
-    if (!f.hasAttribute('data-uax-marco')) { soltarMarco(); f.setAttribute('data-uax-marco', ''); if (!calma.matches) f.animate([{ opacity: 0, transform: `translateX(${sentido * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: CURVA }); }
+  // El que aún no está listo toma ya su lugar, debajo de la app, para que la página se dibuje con su tamaño final.
+  function levantar(f, listo, copia, sm, t, l, w, al) {
+    const v = listo ? '' : 'espera';
+    if (f.getAttribute('data-uax-marco') !== v) { soltarMarco(); f.setAttribute('data-uax-marco', v); if (listo) {
+      // Si se estaba viendo la copia, la página la reemplaza en el mismo sitio y por donde iba; si no, aparece sin moverse.
+      if (copia) { if (sm) try { f.contentDocument.querySelector('uax-app').shadowRoot.querySelector('.app').scrollTop = sm; } catch { /* otro sitio */ } } else if (!calma.matches) f.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: CURVA });
+    } }
     f.dataset.uaxTitulo = actual; rotulos.set(f, actual);
     for (const [k, v] of Object.entries({ t, l, w, h: al })) f.style.setProperty('--uax-' + k, v + 'px');
   }
@@ -756,7 +824,7 @@
     }
     firma = huella(modelo); if (modelo.nombre) sessionStorage.setItem(recuerdo, modelo.nombre);
     document.body.append(host); mirarMenu(); pasarPrograma(); anotar(); sincronizar();
-    if (principal) { document.addEventListener('uax-aviso', avisoPortal); retomar(); document.addEventListener('uax-recordatorios', abrirRecordatorios); document.addEventListener('uax-programa', preguntaron); document.addEventListener('uax-leida', yaLlego); if (UAX.enApp) { addEventListener('online', alConectar); addEventListener('offline', () => pintar()); } }
+    if (principal) { document.addEventListener('uax-aviso', avisoPortal); document.addEventListener('uax-estado', estadoMarco); retomar(); document.addEventListener('uax-recordatorios', abrirRecordatorios); document.addEventListener('uax-programa', preguntaron); document.addEventListener('uax-leida', yaLlego); if (UAX.enApp) { addEventListener('online', alConectar); addEventListener('offline', () => pintar()); } }
     document.addEventListener('uax-copiar', (e) => copiar(e.detail)); avisarLeida();
     document.addEventListener('visibilitychange', () => { if (document.hidden) return; alDia(); if (hoja === 'recordatorios') UAX.nativo?.({ estadoAvisos: 1 }); if (/^(ajustes|recordatorios)$/.test(hoja)) pedirCuenta(); });
     if (!vacia) pintar(); seguirReabrir();
@@ -766,7 +834,7 @@
   } catch (e) { console.error('[Mi Campus UA]', e); raizHtml.dataset.uax = 'off'; host.remove(); return; }
 
   addEventListener('resize', () => { if (!sombra.activeElement?.matches('input,textarea')) pintar(); });
-  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME' && !docDe(e.target)?.documentElement?.dataset.uaxPaso) { if (e.target.hasAttribute('data-uax-marco')) ponerCarga(false); llegoMarco(e.target); const m = e.target; setTimeout(() => { if (vista === 'pagina' && modelo.marco === m && rotulos.get(m) === actual && !sigueElViejo()) copiarDe(m, actual); }, 900); } if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
+  document.addEventListener('load', (e) => { if (e.target.tagName === 'IFRAME') revivir(e.target); if (e.target.tagName === 'IFRAME' && !docDe(e.target)?.documentElement?.dataset.uaxPaso) { if (e.target.hasAttribute('data-uax-marco')) ponerCarga(false); llegoMarco(e.target); const m = e.target; setTimeout(() => { if (vista === 'pagina' && modelo.marco === m && rotulos.get(m) === actual && !sigueElViejo()) copiarDe(m, actual); }, 900); } if (e.target.tagName === 'IFRAME') estadoMarco(e); if (e.target.tagName === 'IFRAME' || e.target.tagName === 'IMG') revisar(); }, true);
   document.addEventListener('uax-carga', () => ponerCarga(true));
   if (!principal) addEventListener('beforeunload', () => { try { frameElement.dispatchEvent(new CustomEvent('uax-carga', { bubbles: true })); } catch { /* otro sitio */ } });
   UAX.api.storage.onChanged.addListener(async (ch) => {
@@ -774,6 +842,6 @@
     if (Object.keys(ch).every((k) => ['avisos', 'horarioU', 'dueno', 'programa', 'copias', 'bienvenida'].includes(k))) {
       await cargarAvisos(); sincronizar(); if (fondo?.elige && programa?.t) { fondo.elige = null; pintar(); leerSiguiente(); } else if (hoja === 'recordatorios' || hoja === 'ajustes' && 'programa' in ch || ch.copias && !ch.copias.newValue) pintar(); else alDia(); return;
     }
-    a = await UAX.leer(); ponerVista(); firma = ''; if (modelo.tipo === 'login') pintar(); else { modelo = leerPagina(); firma = huella(modelo); pintar(); } });
+    a = await UAX.leer(); anotarRopa(); ponerVista(); firma = ''; if (modelo.tipo === 'login') pintar(); else { modelo = leerPagina(); firma = huella(modelo); pintar(); } });
 
 })();
