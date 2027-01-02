@@ -49,11 +49,12 @@ node pruebas/aldia.mjs <carpeta>            # pasa sola a Académico y lee horar
 node pruebas/programa.mjs <carpeta>         # la pantalla «Programas»: se elige una vez y después se pasa sola
 node pruebas/copia.mjs <carpeta>            # copia para ver sin conexión y anuncio de permisos
 node pruebas/bordes.mjs <carpeta>           # nada queda bajo la hora ni bajo la barra de gestos
+node pruebas/bloques.mjs <carpeta>          # bloques de información de cada página y Hoy completo sin desplazarse
 node pruebas/calculos.mjs                   # cálculo de notas y armado del Excel; no usa navegador
 node pruebas/tamanos.mjs <carpeta>          # 16 pantallas, del celular pequeño a la tableta
 ```
 
-Antes de `app`, `app-real`, `avisos.mjs`, `atras.mjs`, `pestanas.mjs`, `saltos.mjs`, `mapa.mjs`, `cuenta.mjs`, `aldia.mjs`, `programa.mjs`, `copia.mjs`, `bordes.mjs` y `tamanos.mjs` hay que correr `python android/preparar.py`.
+Antes de `app`, `app-real`, `avisos.mjs`, `atras.mjs`, `pestanas.mjs`, `saltos.mjs`, `mapa.mjs`, `cuenta.mjs`, `aldia.mjs`, `programa.mjs`, `copia.mjs`, `bordes.mjs`, `bloques.mjs` y `tamanos.mjs` hay que correr `python android/preparar.py`.
 
 ### La sesión al cerrar la app
 
