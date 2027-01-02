@@ -1,7 +1,6 @@
-// Utilidades compartidas por la app, el panel y las pruebas.
-var UAX = globalThis.UAX = {};
-UAX.api = globalThis.browser ?? globalThis.chrome;
-UAX.ENTRAR = 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp';
+// Utilidades compartidas por la app y las pruebas. `UAX.api` guarda los ajustes y la pone android/puente-app.js.
+var UAX = {};
+UAX.ENTRAR = 'https://www.uniatlantico.edu.co/#mi-campus'; // la app reconoce esta dirección y abre el login
 UAX.INICIAL = { on: true, tema: 'ua', luz: 'auto', modo: 'auto', foto: '', apodo: '', viva: true, recordar: false, cuenta: true, sonido: true, letra: 1, fuente: 'tema' };
 
 UAX.h = (tag, props, ...hijos) => {

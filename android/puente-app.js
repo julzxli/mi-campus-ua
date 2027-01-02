@@ -1,5 +1,5 @@
-// Hace de "navegador" para la interfaz: guarda los ajustes en el propio celular.
-// Va dentro de una función; define `UAX_API` antes de cargar src/lib/base.js.
+// Guarda los ajustes de la interfaz en el propio celular.
+// Va dentro de una función; `UAX_API` pasa a ser `UAX.api` después de cargar src/lib/base.js.
 const UAX_API = (() => {
   const P = 'mi-campus:', oyentes = [];
   const lee = (k) => { try { const v = localStorage.getItem(P + k); return v == null ? undefined : JSON.parse(v); } catch { return undefined; } };
@@ -12,7 +12,6 @@ const UAX_API = (() => {
         set: async (o) => { const ch = {}; for (const [k, v] of Object.entries(o)) { localStorage.setItem(P + k, JSON.stringify(v)); ch[k] = { newValue: v }; } avisar(ch); }
       },
       onChanged: { addListener: (f) => oyentes.push(f) }
-    },
-    runtime: { openOptionsPage() {} }
+    }
   };
 })();

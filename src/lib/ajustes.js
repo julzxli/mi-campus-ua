@@ -1,4 +1,4 @@
-// Contenido de "Apariencia": lo usan la app y el panel de la extensión.
+// Contenido de "Apariencia".
 (() => {
   const { h, icono, guardar } = UAX;
   UAX.avatar = (a, clase = '', props = {}) => {
@@ -26,14 +26,14 @@
     return caja;
   }
 
-  UAX.ajustes = (a, { enPanel, alternar, programa, cambiarPrograma, cuenta, olvidar } = {}) => {
+  UAX.ajustes = (a, { programa, cambiarPrograma, cuenta, olvidar } = {}) => {
     const seg = (clave, ops) => h('div', { class: 'seg', role: 'group' }, ops.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(a[clave] === v), onclick: () => guardar({ [clave]: v }) }, t)));
     const sw = (clave, t, d) => h('label', { class: 'sw' }, h('span', {}, t), h('small', {}, d), h('input', { type: 'checkbox', checked: a[clave], onchange: (e) => guardar({ [clave]: e.target.checked }) }));
     const foto = h('div', { class: 'carta sec' });
     const verFoto = () => {
       const ent = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { if (ent.files[0]) foto.replaceChildren(recortar(ent.files[0], (r) => { if (r) guardar({ foto: r }); else verFoto(); })); } });
       foto.replaceChildren(h('div', { class: 'ps' }, UAX.avatar(a, 'gr'),
-        h('div', { class: 'ps' }, h('button', { class: 'btn', type: 'button', onclick: () => (enPanel ? UAX.api.runtime.openOptionsPage() : ent.click()) }, icono('camara'), a.foto ? 'Cambiar foto' : 'Poner foto'),
+        h('div', { class: 'ps' }, h('button', { class: 'btn', type: 'button', onclick: () => ent.click() }, icono('camara'), a.foto ? 'Cambiar foto' : 'Poner foto'),
           a.foto && h('button', { class: 'enl', type: 'button', onclick: () => guardar({ foto: '' }) }, 'Quitar')), ent),
         h('label', { class: 'campo' }, h('span', { class: 'rot' }, '¿Cómo quieres que te saludemos?'), h('input', { class: 'ent', value: a.apodo, maxLength: 24, onchange: (e) => guardar({ apodo: e.target.value.trim() }) })),
         h('p', { class: 'nota-l' }, 'La foto y el nombre se guardan solo en este dispositivo. No cambian tu foto oficial.'));
@@ -52,16 +52,15 @@
       h('section', { class: 'sec' }, h('h2', {}, 'Tu foto'), foto),
       h('section', { class: 'sec' }, h('h2', {}, 'Vista'), seg('modo', [['auto', 'Automática'], ['telefono', 'Teléfono'], ['escritorio', 'Escritorio']])),
       h('section', { class: 'sec' }, h('h2', {}, 'Sesión'), h('div', { class: 'carta sec' },
-        sw('viva', 'Mantener activo el Campus IT', 'Evita el cierre por inactividad mientras el portal está abierto, hasta 3 horas sin usarlo.' + (UAX.enApp ? ' Con la app cerrada sigue hasta 12 horas, si tu celular lo permite.' : '')),
+        sw('viva', 'Mantener activo el Campus IT', 'Evita el cierre por inactividad mientras el portal está abierto, hasta 3 horas sin usarlo.' + ' Con la app cerrada sigue hasta 12 horas, si tu celular lo permite.'),
         sw('sonido', 'Sonidos', 'Un toque corto en cada acción.'),
-        sw('recordar', UAX.enApp ? 'Recordar al cerrar la app' : 'Recordar al cerrar el navegador', 'Conserva tu sesión hasta 12 horas si la universidad no la cierra antes. No lo actives en equipos compartidos.'),
-        UAX.enApp && h('label', { class: 'sw' }, h('span', {}, 'Recordar mi cuenta'), h('small', {}, (cuenta?.usuario ? `Guardada: ${cuenta.usuario}. ` : '') + 'Tu contraseña queda cifrada en este celular y la app entra sola si la sesión vence. Al apagarlo se borra.'), h('input', { type: 'checkbox', checked: a.cuenta, onchange: (e) => { if (!e.target.checked) olvidar?.(); guardar({ cuenta: e.target.checked }); } })),
+        sw('recordar', 'Recordar al cerrar la app', 'Conserva tu sesión hasta 12 horas si la universidad no la cierra antes. No lo actives en equipos compartidos.'),
+        h('label', { class: 'sw' }, h('span', {}, 'Recordar mi cuenta'), h('small', {}, (cuenta?.usuario ? `Guardada: ${cuenta.usuario}. ` : '') + 'Tu contraseña queda cifrada en este celular y la app entra sola si la sesión vence. Al apagarlo se borra.'), h('input', { type: 'checkbox', checked: a.cuenta, onchange: (e) => { if (!e.target.checked) olvidar?.(); guardar({ cuenta: e.target.checked }); } })),
         cuenta && !cuenta.libre && a.viva && h('div', { class: 'ps' }, h('button', { class: 'btn', type: 'button', onclick: () => UAX.nativo({ segundoPlano: 1 }) }, 'Permitir en segundo plano'), h('small', { class: 'nota-l' }, 'Así el ahorro de batería no frena los avisos que mantienen tu sesión.')))),
-      UAX.enApp && h('section', { class: 'sec' }, h('h2', {}, 'Actualizaciones'), h('div', { class: 'carta sec' }, h('p', {}, 'Versión ' + (globalThis.__uaxVersion || '')),
+      h('section', { class: 'sec' }, h('h2', {}, 'Actualizaciones'), h('div', { class: 'carta sec' }, h('p', {}, 'Versión ' + (globalThis.__uaxVersion || '')),
         h('button', { class: 'btn', type: 'button', onclick: () => UAX.nativo({ actualizar: 1 }) }, 'Buscar actualizaciones'))),
-      UAX.enApp && UAX.informe && h('section', { class: 'sec' }, h('h2', {}, '¿Algo se ve mal?'), h('div', { class: 'carta sec' }, h('p', { class: 'nota-l' }, 'Copia un informe de esta página y pégalo en un mensaje. Lleva la estructura; tus textos y números van tapados.'),
+      UAX.informe && h('section', { class: 'sec' }, h('h2', {}, '¿Algo se ve mal?'), h('div', { class: 'carta sec' }, h('p', { class: 'nota-l' }, 'Copia un informe de esta página y pégalo en un mensaje. Lleva la estructura; tus textos y números van tapados.'),
         h('button', { class: 'btn', type: 'button', onclick: () => UAX.nativo({ copiar: UAX.informe() }) }, 'Copiar informe'))),
-      !UAX.enApp && alternar && h('button', { class: 'btn ancho', type: 'button', onclick: alternar }, icono('ojo'), a.on ? 'Ver la página original' : 'Volver a Mi Campus'),
       h('p', { class: 'nota-l', style: 'text-align:center' }, 'Diseño e ingeniería: equipo de Cestia')
     ];
   };

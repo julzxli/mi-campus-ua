@@ -140,14 +140,4 @@
     });
     return caja;
   };
-  // En la extensión, las capas siguen al mouse.
-  if (!UAX.enApp && matchMedia('(hover:hover) and (pointer:fine)').matches) {
-    const tope = (v) => Math.max(-1, Math.min(1, v)); let ux = 0, uy = 0, ult = 0;
-    addEventListener('pointermove', (e) => { // pocas órdenes y con transición: la GPU hace el resto
-      const t = performance.now(), x = tope(1 - 2 * e.clientX / innerWidth), y = tope(1 - 2 * e.clientY / innerHeight);
-      if (!viva?.isConnected || calma.matches || t - ult < 120 || Math.abs(x - ux) + Math.abs(y - uy) < .06) return;
-      ult = t; ux = x; uy = y;
-      viva.querySelectorAll('[data-capa]').forEach((c) => { const n = +c.dataset.capa; c.style.transform = `translate(${(x * n).toFixed(1)}px,${(y * n * .4).toFixed(1)}px)`; });
-    }, { passive: true });
-  }
 })();

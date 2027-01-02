@@ -26,7 +26,7 @@
   const pila = (n) => UAX.FUENTES[n]?.[1] ?? `"uax-${n}", system-ui, sans-serif`;
   UAX.familia = (a) => (!UAX.FUENTES[a.fuente] || a.fuente === 'tema' ? pila((UAX.TEMAS[a.tema] ?? UAX.TEMAS.ua).letra) : pila(a.fuente));
   // Archivos de src/fuentes: letras y las dos imágenes de cromo del tema Alternativo.
-  UAX.archivo = (n) => (UAX.enApp ? '/uniatlantico/uax-fuentes/' : UAX.api.runtime.getURL('fuentes/')) + n;
+  UAX.archivo = (n) => '/uniatlantico/uax-fuentes/' + n;
   UAX.ponerFuentes = () => {
     if (document.querySelector('style[data-uax-fuentes]')) return;
     document.head.append(UAX.h('style', { 'data-uax-fuentes': '' }, [...Object.keys(UAX.FUENTES).slice(2), 'gotisch'].map((n) => `@font-face{font-family:"uax-${n}";src:url("${UAX.archivo(n + '.woff2')}") format("woff2");font-weight:200 800;font-display:swap;${n === 'caveat' ? 'size-adjust:125%' : ''}}`).join('')));

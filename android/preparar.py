@@ -2,8 +2,6 @@
 import json, pathlib
 R = pathlib.Path(__file__).parent.parent; S = R / 'src'
 t = lambda p: (S / p).read_text('utf-8')
-base = t('lib/base.js').replace('UAX.api = globalThis.browser ?? globalThis.chrome;', 'UAX.api = UAX_API;').replace('var UAX = globalThis.UAX = {};', 'const UAX = { enApp: true };').replace("ENTRAR = 'https://campusit.uniatlantico.edu.co/uniatlantico/hermesoft/vortal/login.jsp'", "ENTRAR = 'https://www.uniatlantico.edu.co/#mi-campus'")
-assert 'UAX_API' in base and 'enApp' in base and '#mi-campus' in base
 js = f"""(function uaxGuion() {{
 if (!location.hostname || location.hostname !== 'campusit.uniatlantico.edu.co' && !globalThis.__uaxPrueba) return;
 const Event = globalThis.Event; // Academusoft lo reemplaza con una librería de 2008
@@ -12,7 +10,8 @@ if (/\\/vortal\\/login\\.jsp$/.test(location.pathname)) {{ {t('entrada.js')} }}
 const iniciar = () => {{
 const velo = document.createElement('style'); velo.textContent = {json.dumps(t('velo.css'))}; document.documentElement.append(velo);
 {(R / 'android/puente-app.js').read_text('utf-8')}
-{base}
+{t('lib/base.js')}
+UAX.api = UAX_API;
 {t('lib/temas.js')}
 {t('lib/escenas.js')}
 {t('lib/estilos.js')}
