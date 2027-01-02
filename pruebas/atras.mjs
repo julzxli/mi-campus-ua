@@ -23,7 +23,7 @@ try {
   ok('en el inicio no hay más atrás', !(await atras()));
   // Con el portal lento
   await clic('Todo'); await dormir(300); await carpeta('Materias'); await clic('Matrícula en Línea'); await dormir(700); await atras(); lenta = 1500;
-  await carpeta('Pagos y papeles'); await clic('Liquidación'); await dormir(500); ok('mientras carga no reaparece el apartado que dejaste', (await ver()) === 'Liquidación,' && await p.evaluate(`!!${S}.querySelector('.medio .esq')||/^Buscando lo más reciente\\. Copia guardada[^]*8812150/.test(${S}.querySelector('.medio').innerText)`), await ver());
+  await carpeta('Pagos y papeles'); await clic('Liquidación'); await dormir(500); ok('mientras carga no reaparece el apartado que dejaste', (await ver()) === 'Liquidación,' && await p.evaluate(`!!${S}.querySelector('.medio .esq')||/8812150[^]*Buscando lo más reciente/.test(${S}.querySelector('.medio').innerText)`), await ver());
   await dormir(1600); ok('y entra la página pedida', (await ver()) === 'Liquidación,liquidacion.html', await ver());
   await clic('Semana'); await dormir(100); await clic('Notas'); await dormir(2300); ok('dos toques seguidos: queda el último', (await ver()) === 'Tus notas,notas.html', await ver());
   await clic('Hoy'); await dormir(300); ok('Hoy vacía el recorrido', !(await atras()));
