@@ -18,11 +18,11 @@ jobs:
           FIRMA_B64: ${{ secrets.FIRMA_B64 }}
           FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
         run: |
-          python3 android/preparar.py && python3 empaquetar.py
+          mkdir -p dist && python3 android/preparar.py
           echo "$FIRMA_B64" | base64 -d > "$RUNNER_TEMP/firma.p12"
           export FIRMA_ARCHIVO="$RUNNER_TEMP/firma.p12"
           (cd android && gradle --no-daemon assembleRelease)
-          V=$(python3 -c "import json;print(json.load(open('src/manifest.json'))['version'])")
+          V=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
           cp android/app/build/outputs/apk/release/app-release.apk "dist/mi-campus-ua-$V.apk"
           "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "dist/mi-campus-ua-$V.apk"
           (cd android && gradle --no-daemon assembleRelease -PversionesPrueba=http://10.0.2.2:8000/latest.json)

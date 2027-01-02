@@ -1,5 +1,5 @@
 plugins { id 'com.android.application' }
-def v = new groovy.json.JsonSlurper().parse(file('../../src/manifest.json')).version
+def v = new groovy.json.JsonSlurper().parse(file('../../version.json')).version
 def n = v.tokenize('.')*.toInteger()
 android {
     namespace 'co.micampus.ua'
