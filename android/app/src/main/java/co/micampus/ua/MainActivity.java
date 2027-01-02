@@ -514,7 +514,7 @@ public class MainActivity extends Activity {
         @Override public void onPageStarted(WebView v, String url, Bitmap icono) {
             v.setTag(!esCampus(Uri.parse(url)) && !url.startsWith("about:"));
             acomodar(v);
-            v.setBackgroundColor(esCampus(Uri.parse(url)) ? Color.parseColor(ajustes.getString("fondo", "#f3f6fb")) : Color.WHITE);
+            v.setBackgroundColor(esCampus(Uri.parse(url)) || url.equals(INICIO) || url.startsWith("about:") ? Color.parseColor(ajustes.getString("fondo", "#f3f6fb")) : Color.WHITE);
             v.getSettings().setTextZoom(esCampus(Uri.parse(url)) ? 100 : Math.round(letra * 100));
             CookieManager.getInstance().flush();
         }
